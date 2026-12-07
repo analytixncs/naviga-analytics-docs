@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-07T15:50:09.098Z",
+  "sourceType": "adHocReport",
+  "sourceId": "c739ad12-7ab6-4e09-9e78-63ee84cb2404",
+  "sourceName": "NAVIGA-Credit Card Transactions",
+  "objectDescription": "Credit Card Transaction Information, including decline reason.",
+  "documentationStatus": "complete",
+  "version": "1.0.1",
+  "completedAt": "2026-12-07T15:50:05.814Z",
+  "vaultReportType": "AR and GL",
+  "vaultSummary": "Credit Card Transaction Information",
+  "metadataStepName": "__ObjectInspector_FieldMetadata_DoNotModify",
+  "metadataStepExists": true,
+  "hasUnsavedChanges": false,
+  "fields": [
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:DECLINE.REASON",
+      "label": "Decline Reason",
+      "alias": "declineReason",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:AUTHORIZATION.CODE",
+      "label": "Authorization Code",
+      "alias": "authorizationCode",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:CARD.HOLDER.NAME",
+      "label": "Card Holder Name",
+      "alias": "cardHolderName",
+      "description": "Name on the credit card",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:PAYEE.NAME.ID",
+      "label": "Payee Name ID",
+      "alias": "payeeNameId",
+      "description": "Customer ID of the client making payment",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:GEN_NAMES:FULL.NAME.CONV",
+      "label": "Payee Name",
+      "alias": "payee_name_assoc_fullNameConv",
+      "description": "Customer Name of the client making payment",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:EXT.CREDIT.CARD.NUMBER",
+      "label": "Masked Credit Card Number",
+      "alias": "extCreditCardNumber",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:CREATE.DATE",
+      "label": "Create Date",
+      "alias": "createDate",
+      "description": "Date transaction created.  Can be considered the Charge Date",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.NAME.CC:TKN.CREDIT.CARD.TYPE",
+      "label": "Credit Card Type",
+      "alias": "card_on_file_assoc_tknCreditCardType",
+      "description": "If \"Checking\", then an ACH transaction otherwise type of card like VISA, MC, etc",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.NAME.CC:TKN.GATEWAY.ID",
+      "label": "Token Gateway Id",
+      "alias": "card_on_file_assoc_tknGatewayId",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:CHARGE.AMOUNT",
+      "label": "Charge Amount",
+      "alias": "chargeAmount",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:EXPIRY.MONTH",
+      "label": "Expiry Month",
+      "alias": "expiryMonth",
+      "description": "Card expiration month",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:EXPIRY.YEAR",
+      "label": "Expiry Year",
+      "alias": "expiryYear",
+      "description": "Card expiration year",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_CLIENTS:CLIENT.TYPE.ID",
+      "label": "Payee Type ID",
+      "alias": "payee_name_assoc_client_assoc_clientTypeId",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_CLIENTS:CLIENT.TYPE.DESC",
+      "label": "Payee Type Desc",
+      "alias": "payee_name_assoc_client_assoc_clientTypeDesc",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.NAME.CC:CARD.ON.FILE.ID",
+      "label": "Autoclear Card on File ID",
+      "alias": "payee_name_assoc_client_assoc_a_r_auth_cc_to_charge_assoc_cardOnFileId",
+      "description": "Id found in this doc -> https://naviga-informer-docs.netlify.app/docs/informer/informer-mappings-gen-clients#auto-clear-balance",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:GEN_NAMES:EMAIL.ADDRESSES",
+      "label": "Contact Email Addresses",
+      "alias": "payee_name_assoc_employees_assoc_emailAddresses",
+      "description": "Employee/contact email addresses.  If more than one, combined in a single comma delimited field",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:CREATE.TIME",
+      "label": "Create Time",
+      "alias": "createTime",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "538e966c-cbb9-42c6-830a-b228a91dbaaf:INF_ECP.TRANSACTIONS:BILLING.POST.CODE",
+      "label": "Billing Post Code",
+      "alias": "billingPostCode",
+      "description": "Zipcode from the Credit Card Transaction.",
+      "status": "active"
+    }
+  ]
+}

@@ -1,19 +1,26 @@
 {
   "schemaVersion": 1,
-  "exportedAt": "2026-10-23T19:10:39.892Z",
+  "exportedAt": "2026-11-24T14:33:28.930Z",
   "sourceType": "dataset",
   "sourceId": "50e5d2d4-2bf6-417b-85f5-86503d4b70ea",
   "sourceName": "METADATA-Job Status V2",
   "objectDescription": "Report from Informer Metadata Database on Jobs Status.  This can be used in conjunction with a Job to get email alerts when a job fails or runs too long",
   "documentationStatus": "complete",
-  "version": "1.0.0",
-  "completedAt": "2026-09-21T22:25:51.024Z",
+  "version": "1.0.2",
+  "completedAt": "2026-11-24T14:33:24.525Z",
   "vaultReportType": "Informer Metadata",
   "vaultSummary": "Report from Informer Metadata Database on Jobs Status.",
   "metadataStepName": "__ObjectInspector_FieldMetadata_DoNotModify",
   "metadataStepExists": true,
   "hasUnsavedChanges": false,
   "fields": [
+    {
+      "fieldId": "51e79e4b-6166-4294-a9e6-fea209f1cd3b",
+      "label": "Id",
+      "alias": "id",
+      "description": "Job identifier",
+      "status": "active"
+    },
     {
       "fieldId": "e532d0d9-5d5a-460f-bfaa-d34229f84a63",
       "label": "Enabled",
@@ -43,6 +50,13 @@
       "status": "active"
     },
     {
+      "fieldId": "4062b1aa-af50-41d7-bad3-8b65923a4d33",
+      "label": "Job History Updated At",
+      "alias": "job_history_updatedAt",
+      "description": "Date and Time field indicating when the Job was last updated.  Usually will indicate when the job history run ended",
+      "status": "active"
+    },
+    {
       "fieldId": "0c67fae5-8bb3-4f08-aa9d-c586b3bd642d",
       "label": "Job History Progress",
       "alias": "job_history_progress",
@@ -54,13 +68,6 @@
       "label": "Job History Success",
       "alias": "job_history_success",
       "description": "Indicates if the job finished successfully\ntrue/false Boolean field",
-      "status": "active"
-    },
-    {
-      "fieldId": "4062b1aa-af50-41d7-bad3-8b65923a4d33",
-      "label": "Job History Updated At",
-      "alias": "job_history_updatedAt",
-      "description": "Date and Time field indicating when the Job was last updated.  Usually will indicate when the job history run ended",
       "status": "active"
     },
     {
@@ -85,13 +92,6 @@
       "status": "active"
     },
     {
-      "fieldId": "51e79e4b-6166-4294-a9e6-fea209f1cd3b",
-      "label": "Id",
-      "alias": "id",
-      "description": "Job identifier",
-      "status": "active"
-    },
-    {
       "fieldId": "2ebc599b-f9a0-4d6a-a087-20fb57bea8c5",
       "label": "Duration",
       "alias": "duration",
@@ -103,6 +103,20 @@
       "label": "Lastupdatedate",
       "alias": "lastupdatedate",
       "description": "Date/Time that this job history record was updated",
+      "status": "active"
+    },
+    {
+      "fieldId": "90cf6139-34ba-496c-a732-8d16c5cb220d",
+      "label": "Job History Id",
+      "alias": "job_history_id",
+      "description": "Job History Id",
+      "status": "active"
+    },
+    {
+      "fieldId": "65aadb59-dddf-4fef-ba15-a3175f153cce",
+      "label": "Error Message",
+      "alias": "errorMessage",
+      "description": "Text error message if this job failed.",
       "status": "active"
     }
   ]

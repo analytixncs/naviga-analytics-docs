@@ -11,6 +11,7 @@ module.exports = {
       "items": [
         "report-library/naviga-ar-cash-receipts-register",
         "report-library/naviga-coa-calculation",
+        "report-library/naviga-credit-card-transactions",
         "report-library/naviga-invoices-with-payments",
         "report-library/naviga-simple-aging-summary"
       ]

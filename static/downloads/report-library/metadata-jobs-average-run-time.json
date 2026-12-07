@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "exportedAt": "2026-10-29T14:58:34.051Z",
+  "exportedAt": "2026-11-04T14:33:54.223Z",
   "sourceType": "dataset",
   "sourceId": "5aa43f19-e8f7-4e81-993e-30dfa59b1b3f",
   "sourceName": "METADATA-Jobs Average Run Time",
   "objectDescription": "Calculates average Job runtimes",
-  "documentationStatus": "working",
-  "version": "1.0.0",
-  "completedAt": "2026-10-23T19:01:48.795Z",
+  "documentationStatus": "complete",
+  "version": "1.0.1",
+  "completedAt": "2026-11-04T14:33:43.339Z",
   "vaultReportType": "Informer Metadata",
   "vaultSummary": "Calculates average Job runtimes",
   "metadataStepName": "__ObjectInspector_FieldMetadata_DoNotModify",
@@ -61,6 +61,41 @@
       "label": "Total Run Seconds",
       "alias": "TotalRunSeconds",
       "description": "The total runtime in seconds of all the job runs.  This is a field created by our aggregation run and is used to calculate the average runtime values",
+      "status": "active"
+    },
+    {
+      "fieldId": "b3e4e756-86ad-4fea-94c2-891306e9bd7d",
+      "label": "Last Run Date",
+      "alias": "LastRunDate",
+      "description": "Last run date of this Job",
+      "status": "active"
+    },
+    {
+      "fieldId": "adf1809f-3434-4a1d-aca8-dacec9c849b6",
+      "label": "Enabled",
+      "alias": "enabled",
+      "description": "Is this job enabled if so, true",
+      "status": "active"
+    },
+    {
+      "fieldId": "6cc9a687-f339-4505-a934-5446d2992192",
+      "label": "Total Successful Runs",
+      "alias": "TotalSuccessfulRuns",
+      "description": "Total number of successful runs",
+      "status": "active"
+    },
+    {
+      "fieldId": "3e932fb6-ac24-4da6-b033-f3387f58bf31",
+      "label": "Timezone",
+      "alias": "timezone",
+      "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "bc96e8ec-0ae2-4d78-af77-c34ab89637a1",
+      "label": "Created At",
+      "alias": "createdAt",
+      "description": "Job's created date",
       "status": "active"
     },
     {
@@ -141,13 +176,6 @@
       "status": "active"
     },
     {
-      "fieldId": "b3e4e756-86ad-4fea-94c2-891306e9bd7d",
-      "label": "Last Run Date",
-      "alias": "LastRunDate",
-      "description": "Last run date of this Job",
-      "status": "active"
-    },
-    {
       "fieldId": "bfc33cf6-d35e-4ce9-8149-83a49ae21b8b",
       "label": "Mean Run Minutes",
       "alias": "meanRunMinutes",
@@ -211,13 +239,6 @@
       "status": "active"
     },
     {
-      "fieldId": "2ea4726f-9a2b-4aac-955d-7e6c05c5ee9d",
-      "label": "Std Dev Run Minutes",
-      "alias": "stdDevRunMinutes",
-      "description": "",
-      "status": "active"
-    },
-    {
       "fieldId": "ee14559b-5826-4470-843d-04aae1baa9c2",
       "label": "Iqr Minutes",
       "alias": "iqrMinutes",
@@ -225,38 +246,17 @@
       "status": "active"
     },
     {
-      "fieldId": "adf1809f-3434-4a1d-aca8-dacec9c849b6",
-      "label": "Enabled",
-      "alias": "enabled",
-      "description": "Is this job enabled if so, true",
-      "status": "active"
-    },
-    {
-      "fieldId": "6cc9a687-f339-4505-a934-5446d2992192",
-      "label": "Total Successful Runs",
-      "alias": "TotalSuccessfulRuns",
-      "description": "Total number of successful runs",
-      "status": "active"
-    },
-    {
-      "fieldId": "ef7c201a-7de7-4a5c-a1d8-67fdc12cefc9",
-      "label": "Job State",
-      "alias": "jobState",
-      "description": "State of Job\n\"running\"\n\"failed\"\n\"queued\"",
-      "status": "active"
-    },
-    {
-      "fieldId": "be6e373f-03e4-41b5-bcb0-eedea4c84186",
-      "label": "History Success",
-      "alias": "history_success",
-      "description": "Indicating if this job was successful.",
-      "status": "active"
-    },
-    {
-      "fieldId": "3e932fb6-ac24-4da6-b033-f3387f58bf31",
-      "label": "Timezone",
-      "alias": "timezone",
+      "fieldId": "2ea4726f-9a2b-4aac-955d-7e6c05c5ee9d",
+      "label": "Std Dev Run Minutes",
+      "alias": "stdDevRunMinutes",
       "description": "",
+      "status": "active"
+    },
+    {
+      "fieldId": "50138320-a7fa-41b2-90e8-aad67191eec0",
+      "label": "Last History Success",
+      "alias": "lastHistorySuccess",
+      "description": "Last run's success or failure flag ",
       "status": "active"
     }
   ]

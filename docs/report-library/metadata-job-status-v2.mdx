@@ -38,23 +38,29 @@ Report from Informer Metadata Database on Jobs Status.
 
 | Label | Alias | Type | Hidden | Description |
 |-------|-------|------|--------|-------------|
+| Id | id | keyword_text |  | Job identifier |
 | Enabled | enabled | boolean |  | Indicates if the job is set to run on a schedule. |
 | Name | name | keyword_text |  | Name given to the Job |
 | Next Run At | nextRunAt | date_tz |  | The Next Run Date and Time of the Job |
 | Owner | ownerId | keyword_text |  | The user who owns the job |
+| Job History Updated At | job_history_updatedAt | date_tz |  | Date and Time field indicating when the Job was last updated.  Usually will indicate when the job history run ended |
 | Job History Progress | job_history_progress | object |  | A JSON object that holds an array of results of the job. |
 | Job History Success | job_history_success | boolean |  | Indicates if the job finished successfully<br />true/false Boolean field |
-| Job History Updated At | job_history_updatedAt | date_tz |  | Date and Time field indicating when the Job was last updated.  Usually will indicate when the job history run ended |
 | Job History Warnings | job_history_warnings | boolean |  |  |
 | Heartbeat | heartbeat | date_tz |  | Date/Time field that indicates if the job is still running.  If there is a Heartbeat then it is used to calculate duration.  If there is no heartbeat duration is calculated with difference between created and updated date fields |
 | Job History Created At | job_history_createdAt | date_tz |  | Date/Time that the Job History row was created.  Indicates when the Job started |
-| Id | id | keyword_text |  | Job identifier |
 | Duration | duration | double |  | Duration of Job run in Minutes |
 | Lastupdatedate | lastupdatedate | date |  | Date/Time that this job history record was updated |
+| Job History Id | job_history_id | keyword_text |  | Job History Id |
+| Error Message | errorMessage | keyword_text |  | Text error message if this job failed. |
 
 ## Criteria
 
-- **Job History → Updated At** is on or after ***INPUT*** <mark>🧩Update At Date</mark>
+- Any of
+  - **Job History → Updated At** is on or after ***INPUT*** <mark>🧩Update At Date</mark>
+  - All of
+    - **** is 
+    - **** is
 
 ## 🧩 Inputs
 
@@ -66,4 +72,5 @@ Report from Informer Metadata Database on Jobs Status.
 
 | # | Step | Detail |
 |---|------|--------|
-| 1 | Script: Heartbeat Duration - Links creation | Caculate duration of Job using the heartbeat field compared against the createAt time of the job |
+| 1 | Script: Remove older duplicate Jobs | If there are multiple runs of the same job in our run period, these multiple runs would show up<br />this code makes sure that only the most recent run stays in our output |
+| 2 | Script: Heartbeat Duration - Links creation | Caculate duration of Job using the heartbeat field compared against the createAt time of the job |

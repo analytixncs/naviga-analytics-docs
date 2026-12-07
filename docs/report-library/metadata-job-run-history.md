@@ -21,7 +21,7 @@ Historical data for jobs that have run
 
 ## Summary
 
-This dataset will show the last 10 days of Job run history.
+This dataset will show the last 35 days of Job run history.
 
 ## Description
 Historical data for jobs that have run
@@ -41,7 +41,7 @@ Historical data for jobs that have run
 
 ## Criteria
 
-- **Created At** is on or after TODAY - 10d
+- **Created At** is on or after TODAY - 35d
 
 ## Flow
 

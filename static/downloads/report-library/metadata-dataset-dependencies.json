@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
-  "exportedAt": "2026-10-16T19:23:14.030Z",
-  "sourceType": "adHocReport",
-  "sourceId": "de2bd484-5fab-4e1b-a52c-397c21a7de1c",
+  "exportedAt": "2026-11-05T20:54:08.837Z",
+  "sourceType": "dataset",
+  "sourceId": "30c8c85d-856d-413d-a325-6ba8df0a91b7",
   "sourceName": "METADATA-Dataset Dependencies",
+  "objectDescription": "Reads the Informer PostgreSQL database for information to reveal Datasets and Ad Hoc Queries that are dependent on other Datasets or Datasources.  These dependencies are in the Flow steps of the source Dataset or Ad Hoc Report.",
   "documentationStatus": "complete",
   "version": "1.0.0",
   "completedAt": "2026-08-07T18:45:23.938Z",
@@ -14,80 +15,80 @@
   "hasUnsavedChanges": false,
   "fields": [
     {
-      "fieldId": "3e45f040-043e-40af-bf3c-42e8d1219a7d:public+query:id",
-      "label": "Id",
+      "fieldId": "eb2a28e6-0fbd-4844-8a05-506a17116e92",
+      "label": "Base Id",
       "alias": "id",
       "description": "Source Dataset or Ad Hoc Query UUID.",
       "status": "active"
     },
     {
-      "fieldId": "3e45f040-043e-40af-bf3c-42e8d1219a7d:public+query:flow",
-      "label": "Flow",
-      "alias": "flow",
-      "description": "Array of Flow steps.  Each flow step in the array is stored as an Object.",
-      "status": "active"
-    },
-    {
-      "fieldId": "3e45f040-043e-40af-bf3c-42e8d1219a7d:public+query:name",
-      "label": "Name",
+      "fieldId": "3676a84e-2999-488c-aa27-ac3c7c67777b",
+      "label": "Base Name",
       "alias": "name",
       "description": "Source Dataset or Ad Hoc Query Name.",
       "status": "active"
     },
     {
-      "fieldId": "joinedDatasetIds",
-      "label": "Dependent Dataset Id",
-      "alias": "joinedDatasetIds",
-      "description": "The Dataset UUID that the source query is dependent upon.  Each source query can have more than one dependency.",
+      "fieldId": "827cbb07-9823-4010-9244-4c192cdd0caa",
+      "label": "Num Of Dependent Datasources",
+      "alias": "numOfDependentDatasources",
+      "description": "Number of dependent Datasources that the source query is dependent upon.",
       "status": "active"
     },
     {
-      "fieldId": "type",
-      "label": "Type",
-      "alias": "type",
-      "description": "Dataset or Ad Hoc Report",
-      "status": "active"
-    },
-    {
-      "fieldId": "3e45f040-043e-40af-bf3c-42e8d1219a7d:public+query:name",
-      "label": "Dependent Dataset Name",
-      "alias": "dependentDatasetName",
-      "description": "The Dataset Name that the source query is dependent upon.  Each source query can have more than one dependency.  This is the information pulled from the \"METADATA-Reports-Dataset Ids Names\" joined dataset.",
-      "status": "active"
-    },
-    {
-      "fieldId": "LinkToReport",
-      "label": "Link To Report",
-      "alias": "LinkToReport",
-      "description": "Clickable link to the source Dataset or Ad Hoc  Report.",
-      "status": "active"
-    },
-    {
-      "fieldId": "dependentDatasetLink",
-      "label": "Dependent Dataset Link",
-      "alias": "dependentDatasetLink",
-      "description": "Clickable link to the dependent Dataset.",
-      "status": "active"
-    },
-    {
-      "fieldId": "dependentDatasourceNames",
-      "label": "Dependent Datasource Names",
-      "alias": "dependentDatasourceNames",
-      "description": "Dependent Datasource Name",
-      "status": "active"
-    },
-    {
-      "fieldId": "numOfDependentDatasets",
+      "fieldId": "26649418-3674-418b-bd1c-4141d3ee5a2f",
       "label": "Num Of Dependent Datasets",
       "alias": "numOfDependentDatasets",
       "description": "Number of dependent Datasets that the source query is dependent upon.",
       "status": "active"
     },
     {
-      "fieldId": "numOfDependentDatasources",
-      "label": "Num Of Dependent Datasources",
-      "alias": "numOfDependentDatasources",
-      "description": "Number of dependent Datasources that the source query is dependent upon.",
+      "fieldId": "4a514acb-9a53-4c44-8aa9-897617911673",
+      "label": "Type",
+      "alias": "type",
+      "description": "Dataset or Ad Hoc Report",
+      "status": "active"
+    },
+    {
+      "fieldId": "86e77737-3889-4254-8163-fcd5a6d3c648",
+      "label": "Link To Report",
+      "alias": "LinkToReport",
+      "description": "Clickable link to the source Dataset or Ad Hoc  Report.",
+      "status": "active"
+    },
+    {
+      "fieldId": "432491dd-b086-4081-9dc2-ff8cf84c859a",
+      "label": "Dependent Dataset Id",
+      "alias": "joinedDatasetIds",
+      "description": "The Dataset UUID that the source query is dependent upon.  Each source query can have more than one dependency.",
+      "status": "active"
+    },
+    {
+      "fieldId": "541245ea-7603-4e40-82ef-03317dd3e985",
+      "label": "Dependent Dataset Name",
+      "alias": "dependentDatasetName",
+      "description": "The Dataset Name that the source query is dependent upon.  Each source query can have more than one dependency.  This is the information pulled from the \"METADATA-Reports-Dataset Ids Names\" joined dataset.",
+      "status": "active"
+    },
+    {
+      "fieldId": "dbfebd78-f017-46a7-982d-1a20e99181aa",
+      "label": "Dependent Dataset Link",
+      "alias": "dependentDatasetLink",
+      "description": "Clickable link to the dependent Dataset.",
+      "status": "active"
+    },
+    {
+      "fieldId": "b2ef1300-91fe-4331-b1a5-684c6ddc3ade",
+      "label": "Dependent Datasource Names",
+      "alias": "dependentDatasourceNames",
+      "description": "Dependent Datasource Name",
+      "status": "active"
+    },
+    {
+      "fieldId": "882e2ab6-d91c-4a74-adf7-66066805c912",
+      "label": "Flow",
+      "alias": "flow",
+      "description": "Array of Flow steps.  Each flow step in the array is stored as an Object.",
       "status": "active"
     }
   ]

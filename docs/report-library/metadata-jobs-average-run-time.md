@@ -150,6 +150,11 @@ Calculates average Job runtimes
 | Interval Type | intervalType | keyword_text |  | Informer Interval type:\nMinutes, Hourly, Daily, Weekly, Monthly, Yearly or Custom |
 | Total Run Count | TotalRunCount | double |  | The total number of times that this Job was run.  This is a field created by our aggregation run and is used to calculate the average runtime values. |
 | Total Run Seconds | TotalRunSeconds | double | ✓ | The total runtime in seconds of all the job runs.  This is a field created by our aggregation run and is used to calculate the average runtime values |
+| Last Run Date | LastRunDate | date |  | Last run date of this Job |
+| Enabled | enabled | boolean |  | Is this job enabled if so, true |
+| Total Successful Runs | TotalSuccessfulRuns | double |  | Total number of successful runs |
+| Timezone | timezone | keyword_text |  |  |
+| Created At | createdAt | date_tz |  | Job's created date |
 | Mean Run Seconds | meanRunSeconds | double |  | The mathematical average calculated by dividing the total execution time across all runs by the run count. It offers a quick baseline of overall workload, though it can easily be distorted by extreme outliers such as sudden timeouts or aborted tasks. Use this alongside median to gauge overall skew. |
 | Median Run Seconds | medianRunSeconds | double |  | The middle execution time when all runs are arranged from fastest to slowest. Exactly half of all jobs complete faster than this mark, making it resistant to rare delays or early failures. It represents what users should expect as a truly typical runtime. |
 | Min Run Seconds | minRunSeconds | double |  | The fastest run time in seconds |
@@ -161,7 +166,6 @@ Calculates average Job runtimes
 | Variance Seconds | varianceSeconds | double |  |  |
 | Std Dev Run Seconds | stdDevRunSeconds | double |  | The square root of variance, measuring how far run times typically stray from the mean in actual seconds. A low value indicates that execution times are tightly clustered and predictable. A high value indicates erratic runtime behavior across execution cycles. |
 | Iqr Seconds | iqrSeconds | double |  |  |
-| Last Run Date | LastRunDate | date |  | Last run date of this Job |
 | Mean Run Minutes | meanRunMinutes | double |  |  |
 | Median Run Minutes | medianRunMinutes | double |  |  |
 | Min Run Minutes | minRunMinutes | double |  |  |
@@ -171,13 +175,9 @@ Calculates average Job runtimes
 | Pct90 Run Minutes | pct90RunMinutes | double |  |  |
 | Pct95 Run Minutes | pct95RunMinutes | double |  |  |
 | Variance Minutes | varianceMinutes | double |  |  |
-| Std Dev Run Minutes | stdDevRunMinutes | double |  |  |
 | Iqr Minutes | iqrMinutes | double |  |  |
-| Enabled | enabled | boolean |  | Is this job enabled if so, true |
-| Total Successful Runs | TotalSuccessfulRuns | double |  | Total number of successful runs |
-| Job State | jobState | keyword_text |  | State of Job<br />"running"<br />"failed"<br />"queued" |
-| History Success | history_success | boolean |  | Indicating if this job was successful. |
-| Timezone | timezone | keyword_text |  |  |
+| Std Dev Run Minutes | stdDevRunMinutes | double |  |  |
+| Last History Success | lastHistorySuccess | boolean |  | Last run's success or failure flag  |
 
 ## Flow
 
@@ -187,6 +187,4 @@ Calculates average Job runtimes
 | 2 | Script: Aggr | **Used Saved Functions**<br />naviga.calculateAggregates |
 | 3 | Flush |  |
 | 4 | Script: Post Aggr | **Used Saved Functions**<br />naviga.statsCalculation |
-| 5 | Dataset join | jobState |
-| 6 | Script: Clean up Job State | We are getting jobState from the Job Status dataset<br />That dataset only has the Jobs run for the last day<br />If a job doesn't show up in our join we will set the jobState below |
-| 7 | Remove fields | groupKey1, history_createdAt, history_updatedAt, durationSeconds |
+| 5 | Remove fields | groupKey1, history_createdAt, history_updatedAt, durationSeconds, history_success |

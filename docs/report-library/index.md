@@ -25,6 +25,7 @@ You will notice the each report has a download section with the **Bundle** and a
 
 - [NAVIGA-AR Cash Receipts Register](./naviga-ar-cash-receipts-register) — Payments report from AR Cash
 - [Naviga-COA Calculation](./naviga-coa-calculation) — Cash On Account (COA) grouped by Client
+- [NAVIGA-Credit Card Transactions](./naviga-credit-card-transactions) — Credit Card Transaction Information
 - [NAVIGA-Invoices With Payments](./naviga-invoices-with-payments) — Invoice report showing the payments that have been applied
 - [NAVIGA-Simple Aging Summary](./naviga-simple-aging-summary) — Simple Summary by Client Id Aging report.
 
