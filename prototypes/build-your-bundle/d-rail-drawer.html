@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype D · Rail + Cards &amp; Drawer — Build Your Bundle</title>
+<script src="catalog-data.js"></script>
+<style>
+  :root {
+    --p: #6950f6; --p2: #553ce2; --p-soft: rgba(105,80,246,.08); --p-mid: rgba(105,80,246,.2);
+    --bg: #f6f6f9; --card: #fff; --surface: #f7f7fb; --line: #e7e6ef; --text: #1c1b29; --muted: #6b6a80;
+    --ds: #0284c7; --ds-soft: #e0f2fe; --q: #b45309; --q-soft: #fef3c7; --ok: #059669;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 14px; }
+  button { font: inherit; cursor: pointer; }
+  .proto-tag { position: fixed; bottom: 10px; left: 10px; background: #1c1b29; color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 6px; opacity: .7; z-index: 90; }
+
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+
+  /* Header */
+  header.top { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header.top h1 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  header.top h1 .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--p); color: #fff; display: grid; place-items: center; font-size: 14px; }
+  header.top .sub { color: var(--muted); font-size: 13px; }
+  .steps { display: flex; gap: 6px; font-size: 12px; color: var(--muted); margin-left: 8px; }
+  .steps span { padding: 3px 9px; border-radius: 20px; background: var(--surface); }
+  .steps b { color: var(--p); }
+  .search { margin-left: auto; position: relative; width: min(420px, 38vw); }
+  .search input { width: 100%; padding: 9px 12px 9px 34px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); }
+  .search input:focus { outline: 2px solid var(--p-mid); border-color: var(--p); background: #fff; }
+  .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .search kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: var(--muted); background: #fff; }
+
+  .body { display: grid; grid-template-columns: 240px 1fr; min-height: 0; }
+
+  /* Left rail (from A) */
+  nav.rail { border-right: 1px solid var(--line); background: var(--card); padding: 14px 10px; overflow: auto; }
+  .rail h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 10px 8px; }
+  .cat { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: 8px; text-align: left; color: var(--text); }
+  .cat:hover { background: var(--p-soft); }
+  .cat.active { background: var(--p); color: #fff; }
+  .cat .ico { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: var(--p-soft); color: var(--p); font-size: 12px; flex: none; }
+  .cat.active .ico { background: rgba(255,255,255,.2); color: #fff; }
+  .cat .name { flex: 1; font-weight: 500; }
+  .cat .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cat.active .count { color: rgba(255,255,255,.85); }
+  .cat .sel { font-size: 11px; background: var(--ok); color: #fff; border-radius: 10px; padding: 0 6px; margin-left: 4px; }
+  .seg { display: flex; margin: 4px 10px 14px; background: var(--bg); border-radius: 8px; padding: 3px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 5px 4px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+  .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; }
+  .chkline { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; }
+
+  /* Main card area (from B) */
+  main.list { overflow: auto; padding: 18px 24px 120px; min-width: 0; }
+  .list-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  .list-head h2 { margin: 0; font-size: 20px; }
+  .list-head .meta { color: var(--muted); }
+  .list-head .bulk { margin-left: auto; }
+  .link { border: 0; background: none; color: var(--p); font-weight: 600; padding: 4px 6px; border-radius: 6px; }
+  .link:hover { background: var(--p-soft); }
+  /* Each category is one tinted panel holding its header and all its cards */
+  .group { --tint: color-mix(in srgb, var(--cc) 10%, #fff); margin-bottom: 20px; background: var(--tint); border: 1px solid color-mix(in srgb, var(--cc) 26%, #fff); border-radius: 14px; padding: 0 14px 14px; }
+  .section-h { position: sticky; top: -18px; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0 -14px 4px; padding: 12px 14px 10px; background: var(--tint); border-radius: 14px 14px 0 0; }
+  .section-h .gi { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: 15px; font-weight: 700; background: #fff; color: var(--cc); flex: none; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .section-h h3 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+  .section-h .gc { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 20px; background: #fff; color: var(--cc); }
+  .section-h .gs { font-size: 12px; color: var(--ok); font-weight: 600; }
+  .section-h .ga { margin-left: auto; border: 1px solid color-mix(in srgb, var(--cc) 25%, #fff); background: #fff; border-radius: 7px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--cc); }
+  .section-h .ga:hover { border-color: var(--cc); }
+  .needs { color: #b45309; background: #fef3c7; border-radius: 6px; padding: 1px 6px; font-weight: 600; font-size: 11px; white-space: nowrap; }
+  .callout { margin-top: 12px; background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 9px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; color: #78350f; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 8px; background: #fff; transition: border-color .12s, box-shadow .12s, transform .12s; cursor: pointer; }
+  .card:hover { border-color: #cfcbf3; box-shadow: 0 4px 14px rgba(40,30,120,.07); transform: translateY(-1px); }
+  .card.sel { border-color: var(--p); box-shadow: 0 0 0 1px var(--p) inset; background: linear-gradient(180deg, rgba(105,80,246,.05), #fff 60%); }
+  .card.active { outline: 3px solid var(--p-mid); }
+  .card-top { display: flex; gap: 6px; align-items: center; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+  .badge.dataset { background: var(--ds-soft); color: var(--ds); } .badge.query { background: var(--q-soft); color: var(--q); }
+  .pre { font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--muted); }
+  .card h3 { margin: 0; font-size: 15px; line-height: 1.3; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 37px; }
+  .card-foot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--muted); }
+  .add { margin-left: auto; border: 1.5px solid var(--p); color: var(--p); background: #fff; border-radius: 8px; padding: 5px 12px; font-weight: 700; font-size: 12.5px; }
+  .add:hover { background: var(--p-soft); }
+  .card.sel .add { background: var(--p); color: #fff; }
+  .card.sel .add:hover { background: #dc2626; border-color: #dc2626; }
+  .card.sel .add:hover .lbl::after { content: "Remove"; } .card.sel .add:hover .lbl span { display: none; }
+  mark { background: #fde68a; border-radius: 2px; }
+  .fieldhit { font-size: 11.5px; color: var(--q); }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+
+  /* Drawer */
+  .scrim { position: fixed; inset: 0; background: rgba(20,18,40,.28); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: #fff; z-index: 50; transform: translateX(100%); transition: transform .25s cubic-bezier(.2,.8,.2,1); display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); box-shadow: -10px 0 40px rgba(0,0,0,.12); }
+  .drawer.on { transform: none; }
+  .d-head { padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
+  .d-head .x { float: right; border: 0; background: var(--surface); width: 30px; height: 30px; border-radius: 8px; }
+  .d-nav { float: right; display: flex; gap: 4px; margin-right: 6px; }
+  .d-nav button { border: 0; background: var(--surface); width: 30px; height: 30px; border-radius: 8px; color: var(--muted); }
+  .d-nav button:disabled { opacity: .35; cursor: default; }
+  .d-head h2 { margin: 8px 0 6px; font-size: 20px; }
+  .d-head p { margin: 0; color: var(--muted); line-height: 1.5; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .fact { background: var(--surface); border-radius: 9px; padding: 8px 10px; min-width: 0; }
+  .fact small { display: block; color: var(--muted); font-size: 11px; }
+  .fact b { font-size: 13.5px; overflow-wrap: anywhere; }
+  .d-body { overflow: auto; padding: 14px 22px; }
+  .d-body h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 8px; display: flex; justify-content: space-between; align-items: center; }
+  .d-body h4 input { text-transform: none; letter-spacing: 0; font: inherit; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; width: 170px; }
+  table.f { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  table.f td { border-bottom: 1px solid var(--line); padding: 7px 4px; vertical-align: top; overflow-wrap: anywhere; }
+  table.f td:first-child { font-weight: 600; width: 42%; }
+  table.f code { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  table.f td.desc { color: var(--muted); font-size: 12px; }
+  .related { display: grid; gap: 6px; margin-bottom: 18px; }
+  .rel { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+  .rel span { flex: 1; font-size: 13px; cursor: pointer; }
+  .rel span:hover { color: var(--p); }
+  .rel .mini { border: 1px solid var(--p); color: var(--p); background: #fff; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+  .rel .mini.on { background: var(--p); color: #fff; }
+  .d-foot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+  .d-foot a { color: var(--p); font-weight: 600; text-decoration: none; }
+  .primary { margin-left: auto; border: 0; background: var(--p); color: #fff; border-radius: 9px; padding: 10px 18px; font-weight: 700; }
+  .primary:hover { background: var(--p2); }
+  .primary.rm { background: #fff; color: #dc2626; border: 1.5px solid #fecaca; }
+
+  /* Bundle dock — centred over the card area, not the rail */
+  .dock { position: fixed; left: calc(240px + (100vw - 240px) / 2); bottom: 18px; transform: translateX(-50%); width: min(920px, calc(100vw - 240px - 40px)); background: #1c1b29; color: #fff; border-radius: 16px; z-index: 30; box-shadow: 0 14px 40px rgba(20,18,40,.35); transition: transform .2s; }
+  .dock.empty { transform: translateX(-50%) translateY(140%); }
+  .dock-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 18px; }
+  .dock .count { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .dock .count small { font-size: 12px; font-weight: 500; opacity: .7; display: block; margin-top: -3px; }
+  .dock-chips { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 90%, transparent); }
+  .dchip { display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,.1); border-radius: 20px; padding: 4px 6px 4px 10px; font-size: 12.5px; white-space: nowrap; animation: pop .2s; cursor: pointer; }
+  .dchip:hover { background: rgba(255,255,255,.18); }
+  .dchip button { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; }
+  .dchip button:hover { background: #dc2626; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+  .dock .go { border: 0; background: var(--p); color: #fff; font-weight: 700; padding: 10px 16px; border-radius: 10px; white-space: nowrap; }
+  .dock .go:hover { background: #7d64ff; }
+
+  /* Review modal */
+  .modal { position: fixed; inset: 0; display: grid; place-items: center; z-index: 70; pointer-events: none; opacity: 0; transition: opacity .15s; }
+  .modal.on { opacity: 1; pointer-events: auto; background: rgba(20,18,40,.4); }
+  .sheet { background: #fff; width: min(620px, calc(100vw - 32px)); max-height: 86vh; border-radius: 16px; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+  .sheet header { padding: 20px 22px 10px; }
+  .sheet header h2 { margin: 0 0 12px; }
+  .sheet label { font-size: 12px; color: var(--muted); }
+  .sheet input.name { width: 100%; font: inherit; font-size: 15px; font-weight: 600; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; margin-top: 4px; }
+  .sheet .list { overflow: auto; padding: 4px 22px 10px; }
+  .sumgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 6px; }
+  .sumgrid div { background: var(--surface); border-radius: 9px; padding: 8px; text-align: center; }
+  .sumgrid b { display: block; font-size: 18px; } .sumgrid small { color: var(--muted); font-size: 11px; }
+  .sheet .grp { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 4px; }
+  .sheet .li { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; align-items: center; }
+  .sheet .li span:first-child { flex: 1; }
+  .warn.meta { background: #fff7ed; border-color: #fdba74; color: #7c2d12; }
+  .warn { background: #fffbeb; border: 1px solid #fde68a; border-radius: 9px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; margin: 12px 0 0; }
+  .sheet footer { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
+  .ghost { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 10px 16px; font-weight: 600; }
+
+  @media (max-width: 860px) {
+    .body { grid-template-columns: 1fr; }
+    nav.rail { border-right: 0; border-bottom: 1px solid var(--line); display: flex; gap: 4px; overflow-x: auto; padding: 8px; }
+    nav.rail > :not(#cats) { display: none; }
+    #cats { display: flex; gap: 4px; }
+    .cat { width: auto; white-space: nowrap; }
+    .steps, header.top .sub { display: none; }
+    .search { margin-right: 0; width: 100%; }
+    .dock { left: 50%; width: calc(100vw - 24px); }
+  }
+</style>
+</head>
+<body>
+<div class="proto-tag">Prototype D · Rail + Cards &amp; Drawer</div>
+<div class="app">
+  <header class="top">
+    <h1><span class="logo">▣</span> Build Your Bundle</h1>
+    <span class="sub" id="subline"></span>
+    <div class="steps"><span><b>1</b> Browse</span><span><b>2</b> Add</span><span><b>3</b> Review &amp; download</span></div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search titles, descriptions, and field names…" />
+      <kbd>/</kbd>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="rail" aria-label="Categories">
+      <h3>Categories</h3>
+      <div id="cats"></div>
+      <h3 style="margin-top:18px">Type</h3>
+      <div class="seg" id="types">
+        <button data-t="all" class="on">All</button><button data-t="dataset">Datasets</button><button data-t="query">Queries</button>
+      </div>
+      <h3>Show</h3>
+      <label class="chkline"><input type="checkbox" id="onlySel" /> Only items in my bundle</label>
+    </nav>
+
+    <main class="list" id="main">
+      <div class="list-head">
+        <h2 id="listTitle">All items</h2><span class="meta" id="listMeta"></span>
+        <div class="bulk"><button class="link" id="addShown">+ Add all shown</button></div>
+      </div>
+      <div id="content"></div>
+    </main>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Item details"></aside>
+
+<div class="dock empty" id="dock">
+  <div class="dock-row">
+    <div class="count"><span id="dCount">0</span><small>in bundle</small></div>
+    <div class="dock-chips" id="dChips"></div>
+    <button class="go" id="review">Review &amp; download →</button>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet" role="dialog" aria-label="Review bundle">
+    <header>
+      <h2>Review your bundle</h2>
+      <label for="bname">Bundle name</label>
+      <input class="name" id="bname" value="Custom Informer Bundle" />
+      <div class="sumgrid" id="sum"></div>
+    </header>
+    <div class="list" id="mList"></div>
+    <footer><button class="ghost" id="back">Keep browsing</button><button class="primary" id="dl">Download .tgz + UUIDs CSV</button></footer>
+  </div>
+</div>
+
+<script>
+const { items, informerVersion } = window.CATALOG;
+const CAT_ORDER = ["Clients", "Campaigns", "AR and GL", "Informer Metadata", "Other"];
+const ICONS = { Clients: "👥", Campaigns: "📈", "AR and GL": "$", "Informer Metadata": "⚙", Other: "▤" };
+// Bundles carry their own definitions, so the source datasource only matters for
+// items that read Informer's own metadata — the target needs that datasource set up.
+const META_DS = "Informer Metadata";
+const needsMeta = i => i.datasources.includes(META_DS);
+const CAT_COLOR = { Clients: "#6950f6", Campaigns: "#0284c7", "AR and GL": "#059669", "Informer Metadata": "#d97706", Other: "#64748b" };
+const S = { cat: "all", type: "all", q: "", onlySel: false, sel: new Set(), open: null, fq: "" };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hl = (s, q) => { const e = esc(s); if (!q) return e; const i = e.toLowerCase().indexOf(q); return i < 0 ? e : e.slice(0, i) + "<mark>" + e.slice(i, i + q.length) + "</mark>" + e.slice(i + q.length); };
+const split = t => { const m = t.match(/^([A-Za-z]+)-(.*)$/); return m ? [m[1].toUpperCase(), m[2]] : ["", t]; };
+const bySlug = Object.fromEntries(items.map(i => [i.slug, i]));
+const DOCS = "https://naviga-informer-docs.netlify.app";
+
+$("#subline").textContent = `${items.length} items · Informer v${informerVersion}`;
+
+// Filters from the rail (type, only-selected) — category is applied separately so rail counts stay meaningful.
+function passes(i) {
+  if (S.type !== "all" && i.type !== S.type) return false;
+  if (S.onlySel && !S.sel.has(i.slug)) return false;
+  return true;
+}
+function hit(i) {
+  if (!passes(i)) return null;
+  if (!S.q) return { f: null };
+  if ((i.title + " " + i.description + " " + i.category).toLowerCase().includes(S.q)) return { f: null };
+  const f = i.fields.filter(f => (f.label + " " + f.alias).toLowerCase().includes(S.q));
+  return f.length ? { f } : null;
+}
+const inCat = (i, c) => c === "all" || i.category === c;
+const visible = () => items.filter(i => inCat(i, S.cat) && hit(i));
+
+function renderRail() {
+  const entry = (key, label, icon) => {
+    const n = items.filter(i => inCat(i, key) && hit(i)).length;
+    const s = items.filter(i => inCat(i, key) && S.sel.has(i.slug)).length;
+    return `<button class="cat ${S.cat === key ? "active" : ""}" data-cat="${esc(key)}">
+      <span class="ico" ${CAT_COLOR[key] && S.cat !== key ? `style="background:color-mix(in srgb, ${CAT_COLOR[key]} 14%, #fff);color:${CAT_COLOR[key]}"` : ""}>${icon}</span><span class="name">${esc(label)}</span>
+      <span class="count">${n}</span>${s ? `<span class="sel">${s}</span>` : ""}</button>`;
+  };
+  $("#cats").innerHTML = entry("all", "All items", "★") + CAT_ORDER.map(c => entry(c, c, ICONS[c])).join("");
+}
+
+function card(i, h) {
+  const [pre, name] = split(i.title); const on = S.sel.has(i.slug);
+  return `<article class="card ${on ? "sel" : ""} ${S.open === i.slug ? "active" : ""}" data-open="${i.slug}">
+    <div class="card-top"><span class="badge ${i.type}">${i.type === "dataset" ? "Dataset" : "Ad hoc query"}</span>${pre ? `<span class="pre">${pre}</span>` : ""}</div>
+    <h3>${hl(name, S.q)}</h3>
+    <p>${hl(i.description, S.q)}</p>
+    ${h.f ? `<div class="fieldhit">Field match: ${h.f.slice(0, 3).map(f => hl(f.label, S.q)).join(", ")}${h.f.length > 3 ? "…" : ""}</div>` : ""}
+    ${needsMeta(i) ? `<div><span class="needs" title="The target Informer needs an Informer Metadata datasource">⚠ Needs Informer Metadata datasource</span></div>` : ""}
+    <div class="card-foot"><span>▦ ${i.fields.length} fields</span>
+      <button class="add" data-add="${i.slug}"><span class="lbl"><span>${on ? "✓ Added" : "+ Add"}</span></span></button></div>
+  </article>`;
+}
+
+function renderContent() {
+  const v = visible();
+  $("#listTitle").textContent = S.cat === "all" ? "All items" : S.cat;
+  $("#listMeta").textContent = `${v.length} shown · ${v.filter(i => S.sel.has(i.slug)).length} in bundle`;
+  if (!v.length) { $("#content").innerHTML = `<div class="empty">Nothing matches these filters. <button class="link" onclick="resetFilters()">Reset filters</button></div>`; return; }
+  const cats = S.cat === "all" ? CAT_ORDER : [S.cat];
+  $("#content").innerHTML = cats.map(c => {
+    const list = v.filter(i => i.category === c);
+    if (!list.length) return "";
+    const nSel = list.filter(i => S.sel.has(i.slug)).length; const allIn = nSel === list.length;
+    const head = S.cat === "all" ? `<div class="section-h"><span class="gi">${ICONS[c]}</span><h3>${esc(c)}</h3><span class="gc">${list.length} item${list.length > 1 ? "s" : ""}</span>${nSel ? `<span class="gs">✓ ${nSel} in bundle</span>` : ""}<button class="ga" data-addcat="${esc(c)}">${allIn ? "Remove all" : "+ Add all"}</button></div>` : "";
+    if (S.cat !== "all") return `<div class="grid">${list.map(i => card(i, hit(i))).join("")}</div>`;
+    return `<section class="group" style="--cc:${CAT_COLOR[c]}">${head}<div class="grid">${list.map(i => card(i, hit(i))).join("")}</div></section>`;
+  }).join("");
+}
+
+function related(i) {
+  const [pre] = split(i.title);
+  return items.filter(x => x.slug !== i.slug && (x.category === i.category || (pre === "JOIN" && split(x.title)[0] === "JOIN"))).slice(0, 4);
+}
+
+function renderDrawer() {
+  const i = S.open && bySlug[S.open];
+  $("#drawer").classList.toggle("on", !!i); $("#scrim").classList.toggle("on", !!i);
+  if (!i) return;
+  const on = S.sel.has(i.slug); const fq = S.fq;
+  const fl = i.fields.filter(f => !fq || (f.label + f.alias + f.description).toLowerCase().includes(fq));
+  const v = visible(); const idx = v.findIndex(x => x.slug === i.slug);
+  $("#drawer").innerHTML = `
+    <div class="d-head"><button class="x" data-close aria-label="Close">✕</button>
+      <div class="d-nav"><button data-step="-1" ${idx <= 0 ? "disabled" : ""} title="Previous (←)">‹</button><button data-step="1" ${idx < 0 || idx >= v.length - 1 ? "disabled" : ""} title="Next (→)">›</button></div>
+      <span class="badge ${i.type}">${i.type === "dataset" ? "Dataset" : "Ad hoc query"}</span>
+      <h2>${esc(i.title)}</h2><p>${esc(i.description)}</p>
+      <div class="facts"><div class="fact"><small>Category</small><b>${esc(i.category)}</b></div><div class="fact"><small>Fields</small><b>${i.fields.length}</b></div><div class="fact"><small>Type</small><b>${i.type === "dataset" ? "Dataset" : "Ad hoc query"}</b></div></div>
+      ${needsMeta(i) ? `<div class="callout"><b>Requires an Informer Metadata datasource.</b> This item reads Informer's own system data, so the target Informer must have an Informer Metadata datasource configured before it will run.</div>` : ""}
+    </div>
+    <div class="d-body">
+      <h4>Pairs well with</h4>
+      <div class="related">${related(i).map(r => `<div class="rel"><span data-open="${r.slug}">${esc(r.title)}</span><button class="mini ${S.sel.has(r.slug) ? "on" : ""}" data-add="${r.slug}">${S.sel.has(r.slug) ? "✓" : "+ Add"}</button></div>`).join("")}</div>
+      <h4><span>Fields (${fl.length})</span><input id="fq" placeholder="Filter fields…" value="${esc(fq)}" /></h4>
+      <table class="f">${fl.map(f => `<tr><td>${hl(f.label, fq || S.q)}<code>${esc(f.alias)}</code></td><td class="desc">${esc(f.description || "—")}</td></tr>`).join("")}</table>
+    </div>
+    <div class="d-foot"><a href="${DOCS}${i.docUrl}" target="_blank">Full documentation ↗</a>
+      <button class="primary ${on ? "rm" : ""}" data-add="${i.slug}">${on ? "Remove from bundle" : "+ Add to bundle"}</button></div>`;
+  $("#fq").oninput = e => { S.fq = e.target.value.toLowerCase(); const pos = e.target.selectionStart; renderDrawer(); const n = $("#fq"); n.focus(); n.setSelectionRange(pos, pos); };
+}
+
+function renderDock() {
+  const sel = items.filter(i => S.sel.has(i.slug));
+  $("#dock").classList.toggle("empty", !sel.length);
+  $("#dCount").textContent = sel.length;
+  $("#dChips").innerHTML = sel.map(i => `<span class="dchip" data-open="${i.slug}" title="Show details">${esc(i.title)}<button data-add="${i.slug}" aria-label="Remove">✕</button></span>`).join("");
+}
+
+function renderModal() {
+  const sel = items.filter(i => S.sel.has(i.slug));
+  const meta = sel.filter(needsMeta);
+  $("#sum").innerHTML = `<div><b>${sel.length}</b><small>items</small></div><div><b>${sel.filter(i => i.type === "dataset").length}</b><small>datasets</small></div><div><b>${sel.filter(i => i.type === "query").length}</b><small>queries</small></div><div><b>${sel.reduce((n, i) => n + i.fields.length, 0)}</b><small>fields</small></div>`;
+  $("#mList").innerHTML = CAT_ORDER.filter(c => sel.some(i => i.category === c)).map(c => `<div class="grp">${ICONS[c]} ${esc(c)}</div>` + sel.filter(i => i.category === c).map(i => `<div class="li"><span>${esc(i.title)}</span><span class="badge ${i.type}">${i.type}</span><button class="link" data-add="${i.slug}">Remove</button></div>`).join("")).join("")
+    + (meta.length ? `<div class="warn meta"><b>Informer Metadata datasource required.</b> ${meta.length} item${meta.length > 1 ? "s" : ""} (${meta.map(i => esc(i.title)).join(", ")}) need${meta.length > 1 ? "" : "s"} an Informer Metadata datasource on the target Informer.</div>` : "")
+    + `<div class="warn"><b>Before you import:</b> shared records (saved functions, users, tenants) are packaged in every bundle and may overwrite matching records on the target Informer.</div>`;
+}
+
+function render() { renderRail(); renderContent(); renderDrawer(); renderDock(); if ($("#modal").classList.contains("on")) renderModal(); }
+function toggle(slug) { S.sel.has(slug) ? S.sel.delete(slug) : S.sel.add(slug); if (!S.sel.size) $("#modal").classList.remove("on"); render(); }
+function openItem(slug) { S.open = slug; S.fq = ""; renderDrawer(); renderContent(); }
+function closeDrawer() { S.open = null; renderDrawer(); renderContent(); }
+function step(d) { const v = visible(); const n = v.findIndex(x => x.slug === S.open) + d; if (v[n]) openItem(v[n].slug); }
+function resetFilters() { S.q = ""; $("#q").value = ""; S.type = "all"; S.onlySel = false; $("#onlySel").checked = false; document.querySelectorAll("#types button").forEach(b => b.classList.toggle("on", b.dataset.t === "all")); render(); }
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-addcat],[data-cat],[data-add],[data-open],[data-close],[data-step],#types button");
+  if (!t) { if (e.target.id === "scrim") closeDrawer(); if (e.target.id === "modal") $("#modal").classList.remove("on"); return; }
+  if (t.dataset.addcat) { const l = visible().filter(i => i.category === t.dataset.addcat); const all = l.every(i => S.sel.has(i.slug)); l.forEach(i => all ? S.sel.delete(i.slug) : S.sel.add(i.slug)); render(); }
+  else if (t.dataset.cat) { S.cat = t.dataset.cat; $("#main").scrollTop = 0; render(); }
+  else if (t.dataset.add) { e.stopPropagation(); toggle(t.dataset.add); }
+  else if (t.dataset.open) { $("#modal").classList.remove("on"); openItem(t.dataset.open); }
+  else if ("close" in t.dataset) closeDrawer();
+  else if (t.dataset.step) step(+t.dataset.step);
+  else if (t.dataset.t) { S.type = t.dataset.t; document.querySelectorAll("#types button").forEach(b => b.classList.toggle("on", b === t)); render(); }
+});
+document.addEventListener("keydown", e => {
+  const typing = /INPUT/.test(document.activeElement.tagName);
+  if (e.key === "Escape") { closeDrawer(); $("#modal").classList.remove("on"); }
+  if (e.key === "/" && !typing) { e.preventDefault(); $("#q").focus(); }
+  if (S.open && !typing && (e.key === "ArrowRight" || e.key === "ArrowLeft")) step(e.key === "ArrowRight" ? 1 : -1);
+  if (S.open && !typing && e.key.toLowerCase() === "a") toggle(S.open);
+});
+$("#q").addEventListener("input", e => { S.q = e.target.value.trim().toLowerCase(); render(); });
+$("#onlySel").addEventListener("change", e => { S.onlySel = e.target.checked; render(); });
+$("#addShown").onclick = () => { visible().forEach(i => S.sel.add(i.slug)); render(); };
+$("#review").onclick = () => { renderModal(); $("#modal").classList.add("on"); };
+$("#back").onclick = () => $("#modal").classList.remove("on");
+$("#dl").onclick = () => alert(`Prototype: would download “${$("#bname").value}.tgz” and a UUIDs CSV for ${S.sel.size} items.`);
+render();
+</script>
+</body>
+</html>

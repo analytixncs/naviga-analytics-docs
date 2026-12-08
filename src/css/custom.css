@@ -46,3 +46,13 @@ html[data-theme="dark"] .docusaurus-highlight-code-line {
   justify-content: flex-start;
   align-items: flex-start;
 } */
+
+/* Report Library: pinned "Build Your Bundle" sidebar link (class set by publish-docs) */
+.sidebar-build-your-bundle > .menu__link {
+  font-weight: 700;
+  color: var(--ifm-color-primary);
+}
+.sidebar-build-your-bundle > .menu__link::before {
+  content: "\1F4E6";
+  margin-right: 0.4rem;
+}

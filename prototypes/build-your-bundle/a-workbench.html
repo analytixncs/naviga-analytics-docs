@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype A · Workbench — Build Your Bundle</title>
+<script src="catalog-data.js"></script>
+<style>
+  :root {
+    --p: #6950f6; --p-soft: rgba(105,80,246,.08); --p-mid: rgba(105,80,246,.18);
+    --bg: #f6f6f9; --card: #fff; --line: #e6e6ee; --text: #1c1b29; --muted: #6b6a80;
+    --ds: #0284c7; --ds-soft: #e0f2fe; --q: #b45309; --q-soft: #fef3c7; --ok: #059669;
+    --radius: 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 14px; }
+  button { font: inherit; cursor: pointer; }
+  .proto-tag { position: fixed; bottom: 10px; left: 10px; background: #1c1b29; color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 6px; opacity: .7; z-index: 50; }
+
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+  header.top { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header.top h1 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  header.top h1 .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--p); color: #fff; display: grid; place-items: center; font-size: 14px; }
+  header.top .sub { color: var(--muted); font-size: 13px; }
+  .search { margin-left: auto; position: relative; width: min(420px, 40vw); }
+  .search input { width: 100%; padding: 9px 12px 9px 34px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); }
+  .search input:focus { outline: 2px solid var(--p-mid); border-color: var(--p); background: #fff; }
+  .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .search kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: var(--muted); background: #fff; }
+
+  .body { display: grid; grid-template-columns: 230px 1fr 330px; min-height: 0; }
+
+  /* Left rail */
+  nav.rail { border-right: 1px solid var(--line); background: var(--card); padding: 14px 10px; overflow: auto; }
+  .rail h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 10px 8px; }
+  .cat { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: 8px; text-align: left; color: var(--text); }
+  .cat:hover { background: var(--p-soft); }
+  .cat.active { background: var(--p); color: #fff; }
+  .cat .ico { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: var(--p-soft); color: var(--p); font-size: 12px; flex: none; }
+  .cat.active .ico { background: rgba(255,255,255,.2); color: #fff; }
+  .cat .name { flex: 1; font-weight: 500; }
+  .cat .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cat.active .count { color: rgba(255,255,255,.85); }
+  .cat .sel { font-size: 11px; background: var(--ok); color: #fff; border-radius: 10px; padding: 0 6px; margin-left: 4px; }
+  .seg { display: flex; margin: 4px 10px 14px; background: var(--bg); border-radius: 8px; padding: 3px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 5px 4px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+  .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; }
+  .chkline { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; }
+
+  /* Center list */
+  main.list { overflow: auto; padding: 16px 20px 40px; min-width: 0; }
+  .list-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .list-head h2 { margin: 0; font-size: 20px; }
+  .list-head .meta { color: var(--muted); }
+  .list-head .bulk { margin-left: auto; display: flex; gap: 6px; }
+  .btn-ghost { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 5px 10px; font-size: 12px; color: var(--text); }
+  .btn-ghost:hover { border-color: var(--p); color: var(--p); }
+
+  .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .thead, .row { display: grid; grid-template-columns: 34px minmax(0,1fr) 110px 70px 140px 32px; align-items: center; gap: 8px; padding: 0 12px; }
+  .thead { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: #fafafc; border-bottom: 1px solid var(--line); height: 34px; }
+  .thead button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; }
+  .thead button:hover { color: var(--p); }
+  .item { border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .row { min-height: 54px; cursor: pointer; }
+  .row:hover { background: var(--p-soft); }
+  .item.selected .row { background: rgba(105,80,246,.06); box-shadow: inset 3px 0 0 var(--p); }
+  .cb { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #c4c3d4; display: grid; place-items: center; background: #fff; }
+  .item.selected .cb { background: var(--p); border-color: var(--p); }
+  .item.selected .cb::after { content: ""; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+  .t-main { min-width: 0; padding: 8px 0; }
+  .t-title { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .prefix { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; background: #eef; color: #4b4a6b; }
+  .t-desc { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .badge.dataset { background: var(--ds-soft); color: var(--ds); }
+  .badge.query { background: var(--q-soft); color: var(--q); }
+  .num { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .dsname { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .expander { border: 0; background: none; color: var(--muted); width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; transition: transform .15s; }
+  .expander:hover { background: var(--p-mid); color: var(--p); }
+  .item.open .expander { transform: rotate(180deg); }
+  .detail { display: none; padding: 4px 16px 16px 54px; background: #fbfbfe; border-top: 1px dashed var(--line); }
+  .item.open .detail { display: block; }
+  .detail p.full { margin: 10px 0; }
+  .detail .dlinks { display: flex; gap: 12px; margin-bottom: 10px; font-size: 13px; }
+  .detail a { color: var(--p); text-decoration: none; font-weight: 600; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+  .field { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+  .field b { font-size: 12.5px; display: block; }
+  .field code { font-size: 11px; color: var(--muted); }
+  .field span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  mark { background: #fde68a; border-radius: 2px; padding: 0 1px; }
+  .hit-note { font-size: 11px; color: var(--q); margin-top: 3px; }
+  .empty { text-align: center; padding: 50px; color: var(--muted); }
+
+  /* Right tray */
+  aside.tray { border-left: 1px solid var(--line); background: var(--card); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  .tray-head { padding: 16px; border-bottom: 1px solid var(--line); }
+  .tray-head label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .tray-head input { width: 100%; margin-top: 5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .tray-list { overflow: auto; padding: 10px 16px; }
+  .tray-group h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 12px 0 6px; display: flex; justify-content: space-between; }
+  .tray-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; background: var(--bg); margin-bottom: 5px; font-size: 13px; animation: pop .18s ease-out; }
+  .tray-item .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .tray-item .dot.dataset { background: var(--ds); } .tray-item .dot.query { background: var(--q); }
+  .tray-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tray-item button { border: 0; background: none; color: var(--muted); width: 22px; height: 22px; border-radius: 5px; }
+  .tray-item button:hover { background: #fee2e2; color: #dc2626; }
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } }
+  .tray-empty { color: var(--muted); text-align: center; padding: 30px 10px; font-size: 13px; line-height: 1.5; }
+  .tray-empty .big { font-size: 34px; opacity: .4; }
+  .tray-foot { padding: 14px 16px; border-top: 1px solid var(--line); }
+  .notice { font-size: 11.5px; color: var(--muted); background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; line-height: 1.4; }
+  .dl { width: 100%; border: 0; background: var(--p); color: #fff; font-weight: 700; padding: 12px; border-radius: 9px; font-size: 14px; }
+  .dl:disabled { background: #c9c3f5; cursor: not-allowed; }
+  .dl:not(:disabled):hover { background: #553ce2; }
+  .clear { width: 100%; border: 0; background: none; color: var(--muted); font-size: 12px; margin-top: 6px; padding: 4px; }
+  .clear:hover { color: #dc2626; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px); background: #1c1b29; color: #fff; padding: 10px 16px; border-radius: 9px; transition: transform .25s; z-index: 60; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 1100px) {
+    .body { grid-template-columns: 200px 1fr 290px; }
+    .thead, .row { grid-template-columns: 34px minmax(0,1fr) 100px 56px 32px; }
+    .col-ds { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1><span class="logo">▣</span> Build Your Bundle</h1>
+    <span class="sub" id="subline"></span>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search titles, descriptions, and field names…" />
+      <kbd>/</kbd>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="rail" aria-label="Categories">
+      <h3>Categories</h3>
+      <div id="cats"></div>
+      <h3 style="margin-top:18px">Type</h3>
+      <div class="seg" id="types">
+        <button data-t="all" class="on">All</button><button data-t="dataset">Datasets</button><button data-t="query">Queries</button>
+      </div>
+      <h3>Datasource</h3>
+      <div id="dsf"></div>
+      <h3 style="margin-top:18px">Show</h3>
+      <label class="chkline"><input type="checkbox" id="onlySel" /> Only selected</label>
+    </nav>
+
+    <main class="list">
+      <div class="list-head">
+        <h2 id="listTitle">All items</h2><span class="meta" id="listMeta"></span>
+        <div class="bulk">
+          <button class="btn-ghost" id="selVisible">Select all shown</button>
+          <button class="btn-ghost" id="expandAll">Expand all</button>
+        </div>
+      </div>
+      <div class="table">
+        <div class="thead">
+          <span></span>
+          <button data-sort="title">Item</button>
+          <button data-sort="type">Type</button>
+          <button data-sort="fields">Fields</button>
+          <span class="col-ds">Datasource</span>
+          <span></span>
+        </div>
+        <div id="rows"></div>
+      </div>
+    </main>
+
+    <aside class="tray" aria-label="Your bundle">
+      <div class="tray-head">
+        <label for="bname">Bundle name</label>
+        <input id="bname" value="Custom Informer Bundle" />
+        <div class="stats">
+          <div class="stat"><b id="sItems">0</b><span>items</span></div>
+          <div class="stat"><b id="sFields">0</b><span>fields</span></div>
+          <div class="stat"><b id="sCats">0</b><span>categories</span></div>
+        </div>
+      </div>
+      <div class="tray-list" id="tray"></div>
+      <div class="tray-foot">
+        <div class="notice" id="dsNotice">Shared records (saved functions, users, tenants) ship with every bundle and may overwrite matching records on import.</div>
+        <button class="dl" id="dl" disabled>Download bundle</button>
+        <button class="clear" id="clear">Clear selection</button>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="proto-tag">Prototype A · Workbench</div>
+
+<script>
+const { items, informerVersion } = window.CATALOG;
+const ICONS = { Clients: "👥", Campaigns: "📈", "Informer Metadata": "⚙", "AR and GL": "$", Other: "▤" };
+const CAT_ORDER = ["Clients", "Campaigns", "AR and GL", "Informer Metadata", "Other"];
+const allDs = [...new Set(items.flatMap(i => i.datasources))];
+const state = { cat: "all", type: "all", q: "", ds: new Set(allDs), onlySel: false, sel: new Set(), open: new Set(), sort: "title", dir: 1 };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hl = (s, q) => { const e = esc(s); if (!q) return e; const i = e.toLowerCase().indexOf(q); return i < 0 ? e : e.slice(0, i) + "<mark>" + e.slice(i, i + q.length) + "</mark>" + e.slice(i + q.length); };
+const split = t => { const m = t.match(/^([A-Za-z]+)-(.*)$/); return m ? [m[1].toUpperCase(), m[2]] : ["", t]; };
+
+$("#subline").textContent = `${items.length} library items · Informer v${informerVersion} · merged in your browser`;
+
+function matches(i) {
+  if (state.type !== "all" && i.type !== state.type) return false;
+  if (!i.datasources.some(d => state.ds.has(d))) return false;
+  if (state.onlySel && !state.sel.has(i.slug)) return false;
+  return true;
+}
+function searchHit(i) {
+  const q = state.q; if (!q) return { ok: true };
+  if ((i.title + " " + i.description + " " + i.category).toLowerCase().includes(q)) return { ok: true };
+  const f = i.fields.filter(f => (f.label + " " + f.alias).toLowerCase().includes(q));
+  return f.length ? { ok: true, fields: f } : { ok: false };
+}
+
+function renderCats() {
+  const base = items.filter(i => matches(i) && searchHit(i).ok);
+  const entry = (key, label, icon) => {
+    const inCat = base.filter(i => key === "all" || i.category === key);
+    const sel = items.filter(i => (key === "all" || i.category === key) && state.sel.has(i.slug)).length;
+    return `<button class="cat ${state.cat === key ? "active" : ""}" data-cat="${esc(key)}">
+      <span class="ico">${icon}</span><span class="name">${esc(label)}</span>
+      <span class="count">${inCat.length}</span>${sel ? `<span class="sel">${sel}</span>` : ""}</button>`;
+  };
+  $("#cats").innerHTML = entry("all", "All items", "★") + CAT_ORDER.map(c => entry(c, c, ICONS[c])).join("");
+  $("#dsf").innerHTML = allDs.map(d => `<label class="chkline"><input type="checkbox" data-ds="${esc(d)}" ${state.ds.has(d) ? "checked" : ""}/> ${esc(d)} <span class="num" style="margin-left:auto">${items.filter(i => i.datasources.includes(d)).length}</span></label>`).join("");
+}
+
+function visible() {
+  let v = items.filter(i => (state.cat === "all" || i.category === state.cat) && matches(i)).map(i => ({ i, h: searchHit(i) })).filter(x => x.h.ok);
+  const key = { title: x => x.i.title.toLowerCase(), type: x => x.i.type, fields: x => x.i.fields.length }[state.sort];
+  v.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * state.dir);
+  return v;
+}
+
+function renderRows() {
+  const v = visible();
+  $("#listTitle").textContent = state.cat === "all" ? "All items" : state.cat;
+  $("#listMeta").textContent = `${v.length} shown · ${v.filter(x => state.sel.has(x.i.slug)).length} selected`;
+  if (!v.length) { $("#rows").innerHTML = `<div class="empty">Nothing matches. <button class="btn-ghost" onclick="resetFilters()">Reset filters</button></div>`; return; }
+  $("#rows").innerHTML = v.map(({ i, h }) => {
+    const [pre, name] = split(i.title); const q = state.q;
+    const fieldsToShow = h.fields || i.fields;
+    return `<div class="item ${state.sel.has(i.slug) ? "selected" : ""} ${state.open.has(i.slug) || h.fields ? "open" : ""}" data-slug="${i.slug}">
+      <div class="row" data-toggle="${i.slug}" role="checkbox" aria-checked="${state.sel.has(i.slug)}" tabindex="0">
+        <span class="cb"></span>
+        <div class="t-main">
+          <div class="t-title">${pre ? `<span class="prefix">${pre}</span>` : ""}${hl(name, q)}</div>
+          <div class="t-desc">${hl(i.description, q)}</div>
+          ${h.fields ? `<div class="hit-note">Matched ${h.fields.length} field${h.fields.length > 1 ? "s" : ""}</div>` : ""}
+        </div>
+        <span><span class="badge ${i.type}">${i.type === "dataset" ? "Dataset" : "Ad hoc query"}</span></span>
+        <span class="num">${i.fields.length}</span>
+        <span class="dsname col-ds">${esc(i.datasources.join(", "))}</span>
+        <button class="expander" data-expand="${i.slug}" aria-label="Show details">▾</button>
+      </div>
+      <div class="detail">
+        <p class="full">${esc(i.description)}</p>
+        <div class="dlinks"><a href="https://naviga-informer-docs.netlify.app${i.docUrl}" target="_blank">Open documentation ↗</a><span class="num">Category: ${esc(i.category)}</span>${i.status !== "complete" ? `<span style="color:var(--q)">Docs in progress</span>` : ""}</div>
+        <div class="fields">${fieldsToShow.map(f => `<div class="field"><b>${hl(f.label, q)}</b><code>${hl(f.alias, q)}</code>${f.description ? `<span>${esc(f.description)}</span>` : ""}</div>`).join("")}</div>
+        ${h.fields && h.fields.length < i.fields.length ? `<p class="num" style="font-size:12px">Showing ${h.fields.length} matching of ${i.fields.length} fields.</p>` : ""}
+      </div></div>`;
+  }).join("");
+}
+
+function renderTray() {
+  const sel = items.filter(i => state.sel.has(i.slug));
+  $("#sItems").textContent = sel.length;
+  $("#sFields").textContent = sel.reduce((n, i) => n + i.fields.length, 0);
+  $("#sCats").textContent = new Set(sel.map(i => i.category)).size;
+  $("#dl").disabled = !sel.length;
+  $("#dl").textContent = sel.length ? `Download bundle (${sel.length})` : "Download bundle";
+  if (!sel.length) { $("#tray").innerHTML = `<div class="tray-empty"><div class="big">▣</div>Your bundle is empty.<br/>Tick items on the left to add them.</div>`; return; }
+  $("#tray").innerHTML = CAT_ORDER.filter(c => sel.some(i => i.category === c)).map(c => {
+    const g = sel.filter(i => i.category === c);
+    return `<div class="tray-group"><h4><span>${ICONS[c]} ${esc(c)}</span><span>${g.length}</span></h4>
+      ${g.map(i => `<div class="tray-item"><span class="dot ${i.type}"></span><span title="${esc(i.title)}">${esc(i.title)}</span><button data-remove="${i.slug}" aria-label="Remove">✕</button></div>`).join("")}</div>`;
+  }).join("");
+  const ds = [...new Set(sel.flatMap(i => i.datasources))];
+  $("#dsNotice").innerHTML = `<b>Requires datasource${ds.length > 1 ? "s" : ""}:</b> ${ds.map(esc).join(", ")}.<br/>Shared records (saved functions, users, tenants) ship with every bundle and may overwrite matching records on import.`;
+}
+
+function render() { renderCats(); renderRows(); renderTray(); }
+function toggle(slug) { state.sel.has(slug) ? state.sel.delete(slug) : state.sel.add(slug); render(); }
+function resetFilters() { state.q = ""; $("#q").value = ""; state.type = "all"; state.ds = new Set(allDs); state.onlySel = false; $("#onlySel").checked = false; document.querySelectorAll("#types button").forEach(b => b.classList.toggle("on", b.dataset.t === "all")); render(); }
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2600); }
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-cat],[data-expand],[data-toggle],[data-remove],[data-sort],#types button");
+  if (!t) return;
+  if (t.dataset.cat) { state.cat = t.dataset.cat; render(); }
+  else if (t.dataset.expand) { e.stopPropagation(); state.open.has(t.dataset.expand) ? state.open.delete(t.dataset.expand) : state.open.add(t.dataset.expand); renderRows(); }
+  else if (t.dataset.toggle) toggle(t.dataset.toggle);
+  else if (t.dataset.remove) toggle(t.dataset.remove);
+  else if (t.dataset.sort) { state.dir = state.sort === t.dataset.sort ? -state.dir : 1; state.sort = t.dataset.sort; renderRows(); }
+  else if (t.dataset.t) { state.type = t.dataset.t; document.querySelectorAll("#types button").forEach(b => b.classList.toggle("on", b === t)); render(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("#q").focus(); }
+  const row = e.target.closest && e.target.closest("[data-toggle]");
+  if (row && (e.key === " " || e.key === "Enter")) { e.preventDefault(); toggle(row.dataset.toggle); }
+});
+$("#dsf").addEventListener("change", e => { const d = e.target.dataset.ds; e.target.checked ? state.ds.add(d) : state.ds.delete(d); render(); });
+$("#q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
+$("#onlySel").addEventListener("change", e => { state.onlySel = e.target.checked; render(); });
+$("#selVisible").onclick = () => { visible().forEach(x => state.sel.add(x.i.slug)); render(); };
+$("#expandAll").onclick = () => { const v = visible(); const all = v.every(x => state.open.has(x.i.slug)); v.forEach(x => all ? state.open.delete(x.i.slug) : state.open.add(x.i.slug)); $("#expandAll").textContent = all ? "Expand all" : "Collapse all"; renderRows(); };
+$("#clear").onclick = () => { state.sel.clear(); render(); };
+$("#dl").onclick = () => toast(`Prototype: would download “${$("#bname").value || "Custom Informer Bundle"}.tgz” + UUIDs CSV (${state.sel.size} items)`);
+render();
+</script>
+</body>
+</html>

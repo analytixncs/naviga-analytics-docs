@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Layout from '@theme/Layout';
 import { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
 import clsx from 'clsx';
@@ -9,44 +9,121 @@ import {
   FiCheck,
   FiX,
   FiPackage,
-  FiDatabase,
-  FiFileText,
   FiFolder,
   FiUsers,
   FiBarChart2,
   FiDollarSign,
   FiCpu,
   FiLayers,
-  FiInfo,
+  FiGrid,
   FiLoader,
+  FiAlertTriangle,
+  FiChevronLeft,
+  FiChevronRight,
+  FiPlus,
+  FiArrowRight,
 } from 'react-icons/fi';
 import { mergeBundles } from '../utils/mergeBundles';
 import styles from './build-your-bundle.module.css';
 
-const CATEGORY_ICONS = {
-  Clients: FiUsers,
-  Campaigns: FiBarChart2,
-  'Informer Metadata': FiCpu,
-  'AR and GL': FiDollarSign,
-  Other: FiFolder,
+// Known categories, in display order. Anything new in the catalog is appended alphabetically
+// with the fallback icon and colour, so adding a category never breaks the page.
+const CATEGORIES = {
+  Clients: { icon: FiUsers, color: '#6950f6' },
+  Campaigns: { icon: FiBarChart2, color: '#0284c7' },
+  'AR and GL': { icon: FiDollarSign, color: '#059669' },
+  'Informer Metadata': { icon: FiCpu, color: '#d97706' },
+  Other: { icon: FiFolder, color: '#64748b' },
 };
+const FALLBACK_CATEGORY = { icon: FiLayers, color: '#64748b' };
+const categoryInfo = (name) => CATEGORIES[name] || FALLBACK_CATEGORY;
+
+const TYPE_LABELS = { dataset: 'Dataset', query: 'Ad hoc query', report: 'Report' };
+const typeLabel = (type) => TYPE_LABELS[type] || type;
+
+// Bundles carry their own definitions, so an item's source datasource doesn't matter on import —
+// except for items that read Informer's own system data, which need that datasource to exist.
+const METADATA_DATASOURCE = 'Informer Metadata';
+const needsMetadataDatasource = (item) => (item.datasources || []).includes(METADATA_DATASOURCE);
+
+const DEFAULT_BUNDLE_NAME = 'Custom Informer Bundle';
+
+// "JOIN-Default Brand Rep" -> ["JOIN", "Default Brand Rep"]
+function splitTitle(title) {
+  const m = title.match(/^([A-Za-z]+)-(.*)$/);
+  return m ? [m[1].toUpperCase(), m[2]] : ['', title];
+}
+
+function Highlight({ text, query }) {
+  if (!query || !text) return text || null;
+  const idx = text.toLowerCase().indexOf(query);
+  if (idx < 0) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className={styles.mark}>{text.slice(idx, idx + query.length)}</mark>
+      {text.slice(idx + query.length)}
+    </>
+  );
+}
+
+// Returns null when the item doesn't match, otherwise { fields } where fields is the list of
+// matching fields when the hit came only from field names (so the card can say why it matched).
+function searchMatch(item, query) {
+  if (!query) return { fields: null };
+  const haystack = `${item.title} ${item.description || ''} ${item.category || ''}`.toLowerCase();
+  if (haystack.includes(query)) return { fields: null };
+  const fields = (item.fields || []).filter((f) => `${f.label} ${f.alias}`.toLowerCase().includes(query));
+  return fields.length ? { fields } : null;
+}
+
+function relatedItems(item, catalog) {
+  const [prefix] = splitTitle(item.title);
+  return catalog
+    .filter(
+      (other) =>
+        other.slug !== item.slug &&
+        (other.category === item.category || (prefix === 'JOIN' && splitTitle(other.title)[0] === 'JOIN'))
+    )
+    .slice(0, 4);
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
 
 export default function BuildYourBundlePage() {
   const { withBaseUrl } = useBaseUrlUtils();
   const indexUrl = withBaseUrl('/downloads/report-library/index.json');
 
   const [catalog, setCatalog] = useState([]);
+  const [informerVersion, setInformerVersion] = useState('');
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState(null);
 
-  const [selectedSlugs, setSelectedSlugs] = useState(new Set());
-  const [bundleName, setBundleName] = useState('Custom Informer Bundle');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [onlySelected, setOnlySelected] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSlugs, setSelectedSlugs] = useState(() => new Set());
 
+  const [openSlug, setOpenSlug] = useState(null);
+  const [fieldFilter, setFieldFilter] = useState('');
+  const [reviewOpen, setReviewOpen] = useState(false);
+
+  const [bundleName, setBundleName] = useState(DEFAULT_BUNDLE_NAME);
   const [isMerging, setIsMerging] = useState(false);
   const [mergeError, setMergeError] = useState(null);
   const [downloadSuccess, setDownloadSuccess] = useState(null);
+
+  const searchRef = useRef(null);
 
   useEffect(() => {
     fetch(indexUrl)
@@ -56,6 +133,7 @@ export default function BuildYourBundlePage() {
       })
       .then((data) => {
         setCatalog(data.items || []);
+        setInformerVersion(data.informerVersion || '');
         setLoadingCatalog(false);
       })
       .catch((err) => {
@@ -64,45 +142,60 @@ export default function BuildYourBundlePage() {
       });
   }, [indexUrl]);
 
-  // Counts for filter pills
-  const typeCounts = useMemo(() => {
-    return {
-      all: catalog.length,
-      dataset: catalog.filter((i) => i.type === 'dataset').length,
-      query: catalog.filter((i) => i.type === 'query').length,
-    };
+  const query = searchQuery.trim().toLowerCase();
+
+  const categoryOrder = useMemo(() => {
+    const present = [...new Set(catalog.map((i) => i.category || 'Uncategorized'))];
+    const known = Object.keys(CATEGORIES).filter((c) => present.includes(c));
+    const extra = present.filter((c) => !CATEGORIES[c]).sort();
+    return [...known, ...extra];
   }, [catalog]);
 
-  // Grouped and filtered items
-  const groupedItems = useMemo(() => {
-    const groups = {};
-    const q = searchQuery.trim().toLowerCase();
+  const typesPresent = useMemo(() => {
+    const order = Object.keys(TYPE_LABELS);
+    return [...new Set(catalog.map((i) => i.type))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  }, [catalog]);
 
+  const bySlug = useMemo(() => Object.fromEntries(catalog.map((i) => [i.slug, i])), [catalog]);
+
+  // Every filter except category. Category is applied separately so the rail can show
+  // how many items each category would have under the current search and filters.
+  const matchesBySlug = useMemo(() => {
+    const out = {};
     for (const item of catalog) {
       if (typeFilter !== 'all' && item.type !== typeFilter) continue;
-      if (
-        q &&
-        !item.title.toLowerCase().includes(q) &&
-        !(item.description || '').toLowerCase().includes(q) &&
-        !(item.category || '').toLowerCase().includes(q) &&
-        !(item.datasources || []).some((ds) => ds.toLowerCase().includes(q))
-      ) {
-        continue;
-      }
-
-      const cat = item.category || 'Uncategorized';
-      if (!groups[cat]) groups[cat] = [];
-      groups[cat].push(item);
+      if (onlySelected && !selectedSlugs.has(item.slug)) continue;
+      const hit = searchMatch(item, query);
+      if (hit) out[item.slug] = hit;
     }
-    return groups;
-  }, [catalog, searchQuery, typeFilter]);
+    return out;
+  }, [catalog, typeFilter, onlySelected, selectedSlugs, query]);
 
-  // Total items currently matching filter
-  const visibleItems = useMemo(() => {
-    return Object.values(groupedItems).flat();
-  }, [groupedItems]);
+  const inCategory = (item, cat) => cat === 'all' || (item.category || 'Uncategorized') === cat;
 
-  const toggleItem = (slug) => {
+  const visibleItems = useMemo(
+    () => catalog.filter((i) => matchesBySlug[i.slug] && inCategory(i, activeCategory)),
+    [catalog, matchesBySlug, activeCategory]
+  );
+
+  const visibleGroups = useMemo(() => {
+    const cats = activeCategory === 'all' ? categoryOrder : [activeCategory];
+    return cats
+      .map((cat) => ({ cat, items: visibleItems.filter((i) => inCategory(i, cat)) }))
+      .filter((g) => g.items.length > 0);
+  }, [visibleItems, categoryOrder, activeCategory]);
+
+  // Drawer arrows step through items in the order they're shown on screen.
+  const visibleOrder = useMemo(() => visibleGroups.flatMap((g) => g.items), [visibleGroups]);
+
+  const selectedItems = useMemo(() => catalog.filter((i) => selectedSlugs.has(i.slug)), [catalog, selectedSlugs]);
+
+  const resetDownloadState = () => {
+    setMergeError(null);
+    setDownloadSuccess(null);
+  };
+
+  const toggleItem = useCallback((slug) => {
     setMergeError(null);
     setDownloadSuccess(null);
     setSelectedSlugs((prev) => {
@@ -111,104 +204,119 @@ export default function BuildYourBundlePage() {
       else next.add(slug);
       return next;
     });
-  };
+  }, []);
 
-  const toggleCategory = (items) => {
-    setMergeError(null);
-    setDownloadSuccess(null);
-    const allSelected = items.every((i) => selectedSlugs.has(i.slug));
+  const setMany = (items, add) => {
+    resetDownloadState();
     setSelectedSlugs((prev) => {
       const next = new Set(prev);
       for (const item of items) {
-        if (allSelected) next.delete(item.slug);
-        else next.add(item.slug);
-      }
-      return next;
-    });
-  };
-
-  const selectAllVisible = () => {
-    setMergeError(null);
-    setDownloadSuccess(null);
-    setSelectedSlugs((prev) => {
-      const next = new Set(prev);
-      for (const item of visibleItems) {
-        next.add(item.slug);
+        if (add) next.add(item.slug);
+        else next.delete(item.slug);
       }
       return next;
     });
   };
 
   const clearSelection = () => {
-    setMergeError(null);
-    setDownloadSuccess(null);
+    resetDownloadState();
     setSelectedSlugs(new Set());
+    setReviewOpen(false);
   };
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setTypeFilter('all');
+    setOnlySelected(false);
+  };
+
+  const openItem = (slug) => {
+    setReviewOpen(false);
+    setFieldFilter('');
+    setOpenSlug(slug);
+  };
+
+  const stepItem = useCallback(
+    (delta) => {
+      const idx = visibleOrder.findIndex((i) => i.slug === openSlug);
+      const next = visibleOrder[idx + delta];
+      if (idx >= 0 && next) {
+        setFieldFilter('');
+        setOpenSlug(next.slug);
+      }
+    },
+    [visibleOrder, openSlug]
+  );
+
+  // Close the review sheet if the selection becomes empty while it's open.
+  useEffect(() => {
+    if (selectedSlugs.size === 0) setReviewOpen(false);
+  }, [selectedSlugs]);
+
+  // Keyboard: "/" focuses search, Esc closes overlays, ← → step and "a" adds while the drawer is open.
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+      if (e.key === 'Escape') {
+        setOpenSlug(null);
+        setReviewOpen(false);
+        return;
+      }
+      if (typing) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (openSlug && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        stepItem(e.key === 'ArrowRight' ? 1 : -1);
+      } else if (openSlug && e.key.toLowerCase() === 'a' && !e.ctrlKey && !e.metaKey) {
+        toggleItem(openSlug);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openSlug, stepItem, toggleItem]);
+
+  // Lock page scroll while the drawer or review sheet is open.
+  useEffect(() => {
+    const locked = Boolean(openSlug) || reviewOpen;
+    document.body.style.overflow = locked ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [openSlug, reviewOpen]);
 
   const handleDownload = async () => {
     if (selectedSlugs.size === 0) return;
     setIsMerging(true);
-    setMergeError(null);
-    setDownloadSuccess(null);
+    resetDownloadState();
 
     try {
-      const selectedItems = catalog.filter((i) => selectedSlugs.has(i.slug));
-
       const buffers = await Promise.all(
         selectedItems.map(async (item) => {
-          const fetchUrl = withBaseUrl(item.tgzUrl);
-          const res = await fetch(fetchUrl);
+          const res = await fetch(withBaseUrl(item.tgzUrl));
           if (!res.ok) throw new Error(`Failed to download "${item.title}" (${res.status})`);
           return new Uint8Array(await res.arrayBuffer());
         })
       );
 
-      const finalName = bundleName.trim() || 'Custom Informer Bundle';
+      const finalName = bundleName.trim() || DEFAULT_BUNDLE_NAME;
       const result = await mergeBundles(buffers, finalName);
       const mergedBytes = result.mergedBytes || result;
-      const csvContent = result.csv;
-      const itemsList = result.items || [];
       const safeFilename = finalName.replace(/[^a-z0-9_-]/gi, '_');
 
-      // 1. Download .tgz bundle
-      const bundleBlob = new Blob([mergedBytes], { type: 'application/gzip' });
-      const bundleUrl = URL.createObjectURL(bundleBlob);
-
-      const aBundle = document.createElement('a');
-      aBundle.href = bundleUrl;
-      aBundle.download = `${safeFilename}.tgz`;
-      document.body.appendChild(aBundle);
-      aBundle.click();
-      aBundle.remove();
-
-      // 2. Download UUIDs CSV
-      if (csvContent) {
-        const csvBlob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const csvUrl = URL.createObjectURL(csvBlob);
-
-        const aCsv = document.createElement('a');
-        aCsv.href = csvUrl;
-        aCsv.download = `${safeFilename}-uuids.csv`;
-        document.body.appendChild(aCsv);
-
-        setTimeout(() => {
-          aCsv.click();
-          aCsv.remove();
-          setTimeout(() => {
-            URL.revokeObjectURL(bundleUrl);
-            URL.revokeObjectURL(csvUrl);
-          }, 2000);
-        }, 250);
-      } else {
-        setTimeout(() => {
-          URL.revokeObjectURL(bundleUrl);
-        }, 1000);
+      triggerDownload(new Blob([mergedBytes], { type: 'application/gzip' }), `${safeFilename}.tgz`);
+      if (result.csv) {
+        // Small delay so browsers don't treat the second download as a duplicate click.
+        setTimeout(
+          () => triggerDownload(new Blob([result.csv], { type: 'text/csv;charset=utf-8;' }), `${safeFilename}-uuids.csv`),
+          250
+        );
       }
 
       setDownloadSuccess({
         bundleFilename: `${safeFilename}.tgz`,
-        csvFilename: `${safeFilename}-uuids.csv`,
-        count: itemsList.length,
+        csvFilename: result.csv ? `${safeFilename}-uuids.csv` : null,
+        count: (result.items || selectedItems).length,
       });
     } catch (err) {
       setMergeError(err.message);
@@ -217,373 +325,638 @@ export default function BuildYourBundlePage() {
     }
   };
 
+  const openItemData = openSlug ? bySlug[openSlug] : null;
+  const metadataItemsSelected = selectedItems.filter(needsMetadataDatasource);
+  const ready = !loadingCatalog && !catalogError;
+
   return (
     <Layout
       title="Build Your Bundle"
       description="Select and merge Informer Report Library items into a single downloadable bundle archive."
     >
-      <main className={styles.pageWrapper}>
-        {/* Hero Header */}
-        <header className={styles.heroHeader}>
-          <h1 className={styles.heroTitle}>
-            <FiPackage style={{ color: 'var(--bundle-primary)' }} />
-            Build Your Bundle
-          </h1>
-          <p className={styles.heroSubtitle}>
-            Select multiple datasets and ad hoc queries from the Report Library to package into a single{' '}
-            <code>.tgz</code> archive. When complete, download and drag the bundle directly into Informer to import
-            all selected assets in one step.
-          </p>
-
-          <div className={styles.metaChipsRow}>
-            <span className={styles.metaChip}>
-              <FiCheck size={13} style={{ color: '#10b981' }} /> Informer v5.8.6 Compatible
-            </span>
-            <span className={styles.metaChip}>
-              <FiLayers size={13} style={{ color: 'var(--bundle-primary)' }} /> {catalog.length} Library Items Available
-            </span>
-            <span className={styles.metaChip}>
-              <FiDatabase size={13} style={{ color: '#0284c7' }} /> Browser-Side Merging
-            </span>
+      <div className={styles.page}>
+        {/* Header */}
+        <header className={styles.header}>
+          <div className={styles.headerText}>
+            <h1 className={styles.title}>
+              <span className={styles.titleIcon}>
+                <FiPackage />
+              </span>
+              Build Your Bundle
+            </h1>
+            <p className={styles.subtitle}>
+              Pick datasets and ad hoc queries from the Report Library, then download one <code>.tgz</code> to drag
+              into Informer.
+              {ready && (
+                <span className={styles.subtitleMeta}>
+                  {' '}
+                  {catalog.length} items{informerVersion && ` · Informer v${informerVersion}`}
+                </span>
+              )}
+            </p>
+          </div>
+          <div className={styles.search}>
+            <FiSearch className={styles.searchIcon} aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="search"
+              className={styles.searchInput}
+              placeholder="Search titles, descriptions, and field names…"
+              aria-label="Search the library"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                className={styles.searchClear}
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+              >
+                <FiX size={14} />
+              </button>
+            ) : (
+              <kbd className={styles.searchKbd}>/</kbd>
+            )}
           </div>
         </header>
 
-        {/* Warning / Informational Callout */}
-        <aside className={styles.noticeBanner} aria-label="Import notice">
-          <FiInfo className={styles.noticeIcon} />
-          <p className={styles.noticeText}>
-            <strong>Import Notice:</strong> Shared records (such as saved functions, user accounts, and tenants) are
-            packaged within every bundle. Importing this bundle into Informer may overwrite matching records on your
-            target environment with the definitions contained in these bundles.
-          </p>
-        </aside>
-
-        {/* Floating Sticky Command Bar */}
-        <section className={styles.stickyToolbar} aria-label="Bundle controls">
-          <div className={styles.toolbarGrid}>
-            {/* 1. Bundle Name */}
-            <div className={styles.inputGroup}>
-              <label htmlFor="bundle-name" className={styles.inputLabel}>
-                <FiPackage size={13} /> Bundle Archive Name
-              </label>
-              <div className={styles.inputWrapper}>
-                <FiFileText className={styles.inputIcon} />
-                <input
-                  id="bundle-name"
-                  type="text"
-                  className={styles.textInput}
-                  placeholder="e.g. Sales and Finance Bundle"
-                  value={bundleName}
-                  onChange={(e) => {
-                    setBundleName(e.target.value);
-                    setDownloadSuccess(null);
-                  }}
-                />
-              </div>
+        <div className={styles.body}>
+          {/* Left rail */}
+          <nav className={styles.rail} aria-label="Filter the library">
+            <h2 className={styles.railHeading}>Categories</h2>
+            <div className={styles.catList}>
+              {['all', ...categoryOrder].map((cat) => {
+                const isAll = cat === 'all';
+                const { icon: Icon, color } = isAll ? { icon: FiGrid, color: null } : categoryInfo(cat);
+                const count = catalog.filter((i) => matchesBySlug[i.slug] && inCategory(i, cat)).length;
+                const selected = catalog.filter((i) => selectedSlugs.has(i.slug) && inCategory(i, cat)).length;
+                const active = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={clsx(styles.catButton, active && styles.catButtonActive)}
+                    style={color ? { '--cc': color } : undefined}
+                    onClick={() => {
+                      setActiveCategory(cat);
+                      window.scrollTo({ top: 0 });
+                    }}
+                    aria-pressed={active}
+                  >
+                    <span className={styles.catIcon}>
+                      <Icon size={13} />
+                    </span>
+                    <span className={styles.catName}>{isAll ? 'All items' : cat}</span>
+                    <span className={styles.catCount}>{count}</span>
+                    {selected > 0 && (
+                      <span className={styles.catSelected} title={`${selected} in your bundle`}>
+                        {selected}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* 2. Filter & Search */}
-            <div className={styles.inputGroup}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label htmlFor="search-filter" className={styles.inputLabel}>
-                  <FiSearch size={13} /> Filter Library
-                </label>
-                {/* Type Filter Pills */}
-                <div className={styles.filterPillsContainer} role="group" aria-label="Filter by type">
-                  <button
-                    type="button"
-                    className={clsx(styles.filterPill, typeFilter === 'all' && styles.filterPillActive)}
-                    onClick={() => setTypeFilter('all')}
-                  >
-                    All ({typeCounts.all})
-                  </button>
-                  <button
-                    type="button"
-                    className={clsx(styles.filterPill, typeFilter === 'dataset' && styles.filterPillActive)}
-                    onClick={() => setTypeFilter('dataset')}
-                  >
-                    Datasets ({typeCounts.dataset})
-                  </button>
-                  <button
-                    type="button"
-                    className={clsx(styles.filterPill, typeFilter === 'query' && styles.filterPillActive)}
-                    onClick={() => setTypeFilter('query')}
-                  >
-                    Queries ({typeCounts.query})
-                  </button>
+            <h2 className={styles.railHeading}>Type</h2>
+            <div className={styles.segmented} role="group" aria-label="Filter by type">
+              {['all', ...typesPresent].map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className={clsx(styles.segButton, typeFilter === t && styles.segButtonOn)}
+                  onClick={() => setTypeFilter(t)}
+                  aria-pressed={typeFilter === t}
+                >
+                  {t === 'all' ? 'All' : t === 'query' ? 'Queries' : `${typeLabel(t)}s`}
+                </button>
+              ))}
+            </div>
+
+            <h2 className={styles.railHeading}>Show</h2>
+            <label className={styles.checkLine}>
+              <input type="checkbox" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} />
+              Only items in my bundle
+            </label>
+          </nav>
+
+          {/* Main content */}
+          <main className={styles.main}>
+            {loadingCatalog && (
+              <div className={styles.emptyState}>
+                <FiLoader className={clsx(styles.emptyIcon, styles.spin)} />
+                <p>Loading the Report Library…</p>
+              </div>
+            )}
+
+            {catalogError && (
+              <div className="alert alert--danger">
+                <strong>Could not load the catalog.</strong> {catalogError}
+              </div>
+            )}
+
+            {ready && (
+              <>
+                <div className={styles.listHead}>
+                  <h2 className={styles.listTitle}>{activeCategory === 'all' ? 'All items' : activeCategory}</h2>
+                  <span className={styles.listMeta}>
+                    {visibleItems.length} shown · {visibleItems.filter((i) => selectedSlugs.has(i.slug)).length} in
+                    bundle
+                  </span>
+                  {visibleItems.length > 0 && (
+                    <button type="button" className={styles.linkButton} onClick={() => setMany(visibleItems, true)}>
+                      <FiPlus size={13} /> Add all shown
+                    </button>
+                  )}
                 </div>
-              </div>
 
-              <div className={styles.inputWrapper}>
-                <FiSearch className={styles.inputIcon} />
-                <input
-                  id="search-filter"
-                  type="search"
-                  className={styles.textInput}
-                  placeholder="Search by title, description, or datasource..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    className={styles.clearButton}
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
-                  >
-                    <FiX size={15} />
-                  </button>
+                {visibleItems.length === 0 && (
+                  <div className={styles.emptyState}>
+                    <FiSearch className={styles.emptyIcon} />
+                    <p>Nothing matches these filters.</p>
+                    <button type="button" className="button button--secondary button--sm" onClick={resetFilters}>
+                      Reset filters
+                    </button>
+                  </div>
                 )}
-              </div>
-            </div>
 
-            {/* 3. Download Action Button */}
-            <div className={styles.actionArea}>
+                {visibleGroups.map(({ cat, items }) => {
+                  const cards = (
+                    <div className={styles.grid}>
+                      {items.map((item) => (
+                        <ItemCard
+                          key={item.slug}
+                          item={item}
+                          match={matchesBySlug[item.slug]}
+                          query={query}
+                          selected={selectedSlugs.has(item.slug)}
+                          active={openSlug === item.slug}
+                          onOpen={() => openItem(item.slug)}
+                          onToggle={() => toggleItem(item.slug)}
+                        />
+                      ))}
+                    </div>
+                  );
+
+                  // A single chosen category needs no panel — the page title already names it.
+                  if (activeCategory !== 'all') return <React.Fragment key={cat}>{cards}</React.Fragment>;
+
+                  const { icon: Icon, color } = categoryInfo(cat);
+                  const selectedHere = items.filter((i) => selectedSlugs.has(i.slug)).length;
+                  const allIn = selectedHere === items.length;
+                  return (
+                    <section key={cat} className={styles.group} style={{ '--cc': color }} aria-label={cat}>
+                      <div className={styles.groupHeader}>
+                        <span className={styles.groupIcon}>
+                          <Icon size={16} />
+                        </span>
+                        <h3 className={styles.groupTitle}>{cat}</h3>
+                        <span className={styles.groupCount}>
+                          {items.length} item{items.length === 1 ? '' : 's'}
+                        </span>
+                        {selectedHere > 0 && (
+                          <span className={styles.groupSelected}>
+                            <FiCheck size={12} /> {selectedHere} in bundle
+                          </span>
+                        )}
+                        <button type="button" className={styles.groupAction} onClick={() => setMany(items, !allIn)}>
+                          {allIn ? 'Remove all' : '+ Add all'}
+                        </button>
+                      </div>
+                      {cards}
+                    </section>
+                  );
+                })}
+              </>
+            )}
+          </main>
+        </div>
+      </div>
+
+      {/* Detail drawer */}
+      <div
+        className={clsx(styles.scrim, openItemData && styles.scrimOn)}
+        onClick={() => setOpenSlug(null)}
+        aria-hidden="true"
+      />
+      <aside
+        className={clsx(styles.drawer, openItemData && styles.drawerOn)}
+        aria-label="Item details"
+        aria-hidden={!openItemData}
+      >
+        {openItemData && (
+          <ItemDrawer
+            item={openItemData}
+            catalog={catalog}
+            query={query}
+            fieldFilter={fieldFilter}
+            setFieldFilter={setFieldFilter}
+            selectedSlugs={selectedSlugs}
+            onToggle={toggleItem}
+            onOpen={openItem}
+            onClose={() => setOpenSlug(null)}
+            canPrev={visibleOrder.findIndex((i) => i.slug === openSlug) > 0}
+            canNext={(() => {
+              const idx = visibleOrder.findIndex((i) => i.slug === openSlug);
+              return idx >= 0 && idx < visibleOrder.length - 1;
+            })()}
+            onStep={stepItem}
+            docHref={withBaseUrl(openItemData.docUrl)}
+          />
+        )}
+      </aside>
+
+      {/* Bundle dock */}
+      <div className={clsx(styles.dock, selectedItems.length === 0 && styles.dockHidden)} aria-live="polite">
+        <div className={styles.dockCount}>
+          <strong>{selectedItems.length}</strong>
+          <small>in bundle</small>
+        </div>
+        <div className={styles.dockChips}>
+          {selectedItems.map((item) => (
+            <span key={item.slug} className={styles.dockChip}>
               <button
                 type="button"
-                className={styles.downloadButton}
-                disabled={selectedSlugs.size === 0 || isMerging}
+                className={styles.dockChipLabel}
+                onClick={() => openItem(item.slug)}
+                title="Show details"
+              >
+                {item.title}
+              </button>
+              <button
+                type="button"
+                className={styles.dockChipRemove}
+                onClick={() => toggleItem(item.slug)}
+                aria-label={`Remove ${item.title}`}
+              >
+                <FiX size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={styles.dockGo}
+          onClick={() => {
+            setOpenSlug(null);
+            setReviewOpen(true);
+          }}
+        >
+          Review &amp; download <FiArrowRight size={15} />
+        </button>
+      </div>
+
+      {/* Review sheet */}
+      {reviewOpen && (
+        <div className={styles.modal} onClick={(e) => e.target === e.currentTarget && setReviewOpen(false)}>
+          <div className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="review-title">
+            <div className={styles.sheetHead}>
+              <h2 id="review-title">Review your bundle</h2>
+              <label htmlFor="bundle-name" className={styles.sheetLabel}>
+                Bundle name
+              </label>
+              <input
+                id="bundle-name"
+                className={styles.sheetName}
+                value={bundleName}
+                onChange={(e) => {
+                  setBundleName(e.target.value);
+                  setDownloadSuccess(null);
+                }}
+                placeholder={DEFAULT_BUNDLE_NAME}
+              />
+              <div className={styles.summaryGrid}>
+                <div>
+                  <strong>{selectedItems.length}</strong>
+                  <small>items</small>
+                </div>
+                <div>
+                  <strong>{selectedItems.filter((i) => i.type === 'dataset').length}</strong>
+                  <small>datasets</small>
+                </div>
+                <div>
+                  <strong>{selectedItems.filter((i) => i.type !== 'dataset').length}</strong>
+                  <small>queries</small>
+                </div>
+                <div>
+                  <strong>{selectedItems.reduce((n, i) => n + (i.fields || []).length, 0)}</strong>
+                  <small>fields</small>
+                </div>
+              </div>
+            </div>
+
+            <div className={styles.sheetList}>
+              {categoryOrder
+                .filter((cat) => selectedItems.some((i) => inCategory(i, cat)))
+                .map((cat) => (
+                  <div key={cat}>
+                    <div className={styles.sheetGroup}>{cat}</div>
+                    {selectedItems
+                      .filter((i) => inCategory(i, cat))
+                      .map((item) => (
+                        <div key={item.slug} className={styles.sheetRow}>
+                          <span className={styles.sheetRowTitle}>{item.title}</span>
+                          <TypeBadge type={item.type} />
+                          <button type="button" className={styles.linkButton} onClick={() => toggleItem(item.slug)}>
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                ))}
+
+              {metadataItemsSelected.length > 0 && (
+                <div className={clsx(styles.notice, styles.noticeMeta)}>
+                  <FiAlertTriangle className={styles.noticeIcon} />
+                  <span>
+                    <strong>Informer Metadata datasource required.</strong> {metadataItemsSelected.length} item
+                    {metadataItemsSelected.length === 1 ? ' needs' : 's need'} an Informer Metadata datasource on the
+                    target Informer: {metadataItemsSelected.map((i) => i.title).join(', ')}.
+                  </span>
+                </div>
+              )}
+              <div className={styles.notice}>
+                <FiAlertTriangle className={styles.noticeIcon} />
+                <span>
+                  <strong>Before you import:</strong> shared records (saved functions, users, and tenants) are packaged
+                  in every bundle and may overwrite matching records on the target Informer.
+                </span>
+              </div>
+
+              {mergeError && (
+                <div className="alert alert--danger margin-top--sm">
+                  <strong>Merge error:</strong> {mergeError}
+                </div>
+              )}
+              {downloadSuccess && (
+                <div className={styles.success}>
+                  <FiCheck size={16} />
+                  <span>
+                    Downloaded <strong>{downloadSuccess.bundleFilename}</strong>
+                    {downloadSuccess.csvFilename && (
+                      <>
+                        {' '}
+                        and <strong>{downloadSuccess.csvFilename}</strong>
+                      </>
+                    )}{' '}
+                    ({downloadSuccess.count} items).
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.sheetFoot}>
+              <button type="button" className={styles.clearButton} onClick={clearSelection}>
+                Clear bundle
+              </button>
+              <button type="button" className={styles.ghostButton} onClick={() => setReviewOpen(false)}>
+                Keep browsing
+              </button>
+              <button
+                type="button"
+                className={styles.primaryButton}
                 onClick={handleDownload}
+                disabled={isMerging || selectedItems.length === 0}
               >
                 {isMerging ? (
                   <>
-                    <FiLoader className={clsx(styles.inlineDocLinkIcon, styles.spinAnimation)} size={18} />
-                    <span>Building Bundle...</span>
+                    <FiLoader className={styles.spin} size={16} /> Building bundle…
                   </>
                 ) : (
                   <>
-                    <FiDownload size={18} />
-                    <span>
-                      {selectedSlugs.size === 0
-                        ? 'Download Bundle'
-                        : `Download Bundle (${selectedSlugs.size})`}
-                    </span>
+                    <FiDownload size={16} /> Download .tgz + UUIDs CSV
                   </>
                 )}
               </button>
             </div>
           </div>
-
-          {/* Sub bar: Selection Summary & Quick Actions */}
-          <div className={styles.toolbarSubBar}>
-            <div className={styles.selectionCount}>
-              <span>
-                Selection:{' '}
-                <strong className={styles.selectionCountHighlight}>
-                  {selectedSlugs.size} of {catalog.length} items
-                </strong>
-                {selectedSlugs.size > 0 && ` (${Math.round((selectedSlugs.size / (catalog.length || 1)) * 100)}%)`}
-              </span>
-            </div>
-
-            <div className={styles.quickActions}>
-              {visibleItems.length > 0 && (
-                <button type="button" className={styles.textActionButton} onClick={selectAllVisible}>
-                  Select All Visible ({visibleItems.length})
-                </button>
-              )}
-              {selectedSlugs.size > 0 && (
-                <button type="button" className={styles.textActionButton} onClick={clearSelection}>
-                  Clear Selection
-                </button>
-              )}
-            </div>
-          </div>
-
-          {mergeError && (
-            <div className="alert alert--danger margin-top--sm" style={{ borderRadius: '8px' }}>
-              <strong>Merge Error:</strong> {mergeError}
-            </div>
-          )}
-
-          {downloadSuccess && (
-            <div className={clsx(styles.successNotification, 'margin-top--sm')}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <FiCheck size={18} style={{ color: '#10b981', flexShrink: 0 }} />
-                  <span>
-                    Successfully downloaded bundle <strong>{downloadSuccess.bundleFilename}</strong> and UUIDs export <strong>{downloadSuccess.csvFilename}</strong> ({downloadSuccess.count} item UUIDs).
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className={styles.clearButton}
-                  style={{ position: 'static' }}
-                  onClick={() => setDownloadSuccess(null)}
-                  aria-label="Dismiss message"
-                >
-                  <FiX size={15} />
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Loading / Error States */}
-        {loadingCatalog && (
-          <div className={styles.emptyState}>
-            <FiLoader className={clsx(styles.emptyStateIcon, styles.spinAnimation)} />
-            <h2 className={styles.emptyStateTitle}>Loading Report Library...</h2>
-            <p className={styles.emptyStateText}>Fetching available bundle metadata and manifests.</p>
-          </div>
-        )}
-
-        {catalogError && (
-          <div className="alert alert--danger margin-bottom--lg">
-            <h4>Could not load catalog</h4>
-            <p>{catalogError}</p>
-          </div>
-        )}
-
-        {/* Empty Search State */}
-        {!loadingCatalog && !catalogError && visibleItems.length === 0 && (
-          <div className={styles.emptyState}>
-            <FiSearch className={styles.emptyStateIcon} />
-            <h2 className={styles.emptyStateTitle}>No items match your filter</h2>
-            <p className={styles.emptyStateText}>
-              No items were found matching <strong>"{searchQuery}"</strong>
-              {typeFilter !== 'all' && ` with type "${typeFilter}"`}.
-            </p>
-            <button
-              type="button"
-              className="button button--secondary button--sm"
-              onClick={() => {
-                setSearchQuery('');
-                setTypeFilter('all');
-              }}
-            >
-              Reset Filters
-            </button>
-          </div>
-        )}
-
-        {/* Category Groups and Item Rows */}
-        {!loadingCatalog &&
-          !catalogError &&
-          Object.entries(groupedItems).map(([category, items]) => {
-            const CategoryIcon = CATEGORY_ICONS[category] || FiLayers;
-            const selectedInCategory = items.filter((i) => selectedSlugs.has(i.slug)).length;
-            const allSelected = items.length > 0 && selectedInCategory === items.length;
-
-            return (
-              <div key={category} className={styles.categoryCard}>
-                {/* Category Header */}
-                <div className={styles.categoryHeader}>
-                  <div className={styles.categoryTitleGroup}>
-                    <CategoryIcon className={styles.categoryIcon} />
-                    <h2 className={styles.categoryTitle}>{category}</h2>
-                    <span
-                      className={clsx(
-                        styles.categoryBadge,
-                        selectedInCategory > 0 && styles.categoryBadgeActive
-                      )}
-                    >
-                      {selectedInCategory > 0
-                        ? `${selectedInCategory} of ${items.length} selected`
-                        : `${items.length} items`}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className={styles.toggleCategoryButton}
-                    onClick={() => toggleCategory(items)}
-                    aria-label={`${allSelected ? 'Deselect' : 'Select'} all in ${category}`}
-                  >
-                    <FiCheck size={14} style={{ opacity: allSelected ? 1 : 0.4 }} />
-                    <span>{allSelected ? 'Deselect All' : 'Select All'}</span>
-                  </button>
-                </div>
-
-                {/* Items in Category */}
-                <div className={styles.itemsList} role="list">
-                  {items.map((item) => {
-                    const isSelected = selectedSlugs.has(item.slug);
-
-                    return (
-                      <div
-                        key={item.slug}
-                        role="listitem"
-                        tabIndex={0}
-                        aria-checked={isSelected}
-                        className={clsx(styles.itemRow, isSelected && styles.itemRowSelected)}
-                        onClick={() => toggleItem(item.slug)}
-                        onKeyDown={(e) => {
-                          if (e.key === ' ' || e.key === 'Enter') {
-                            e.preventDefault();
-                            toggleItem(item.slug);
-                          }
-                        }}
-                      >
-                        {/* Checkbox */}
-                        <div className={styles.checkboxContainer}>
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            readOnly
-                            tabIndex={-1}
-                            className={styles.customCheckbox}
-                            aria-label={`Select ${item.title}`}
-                          />
-                        </div>
-
-                        {/* Item Main Body */}
-                        <div className={styles.itemMainContent}>
-                          {/* Header Line: Title, Type Badge, and Info Link inline */}
-                          <div className={styles.itemHeaderLine}>
-                            <span className={styles.itemTitle}>{item.title}</span>
-
-                            <span
-                              className={clsx(
-                                styles.typeBadge,
-                                item.type === 'dataset' ? styles.typeBadgeDataset : styles.typeBadgeQuery
-                              )}
-                            >
-                              {item.type === 'dataset' ? <FiDatabase size={11} /> : <FiFileText size={11} />}
-                              <span>{item.type === 'dataset' ? 'Dataset' : 'Ad Hoc Query'}</span>
-                            </span>
-
-                            {/* Info / Documentation link - positioned directly beside the badge! */}
-                            {item.docUrl && (
-                              <a
-                                href={withBaseUrl(item.docUrl)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={styles.inlineDocLink}
-                                onClick={(e) => e.stopPropagation()}
-                                title={`Open documentation for ${item.title} in a new tab`}
-                              >
-                                <span>Docs</span>
-                                <FiExternalLink className={styles.inlineDocLinkIcon} />
-                              </a>
-                            )}
-                          </div>
-
-                          {/* Description */}
-                          {item.description && (
-                            <p className={styles.itemDescription}>{item.description}</p>
-                          )}
-
-                          {/* Datasource Metadata Tags */}
-                          {item.datasources && item.datasources.length > 0 && (
-                            <div className={styles.itemFooterMeta}>
-                              {item.datasources.map((ds) => (
-                                <span key={ds} className={styles.datasourceTag} title={`Datasource: ${ds}`}>
-                                  <FiDatabase size={10} />
-                                  <span>{ds}</span>
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-      </main>
+        </div>
+      )}
     </Layout>
+  );
+}
+
+function TypeBadge({ type }) {
+  return (
+    <span className={clsx(styles.typeBadge, type === 'dataset' ? styles.typeDataset : styles.typeQuery)}>
+      {typeLabel(type)}
+    </span>
+  );
+}
+
+function MetadataTag() {
+  return (
+    <span className={styles.metaTag} title="The target Informer needs an Informer Metadata datasource">
+      <FiAlertTriangle size={11} /> Needs Informer Metadata datasource
+    </span>
+  );
+}
+
+function ItemCard({ item, match, query, selected, active, onOpen, onToggle }) {
+  const [prefix, name] = splitTitle(item.title);
+  const fieldHits = match?.fields;
+  return (
+    <article
+      className={clsx(styles.card, selected && styles.cardSelected, active && styles.cardActive)}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      tabIndex={0}
+      aria-label={`${item.title} — show details`}
+    >
+      <div className={styles.cardTop}>
+        <TypeBadge type={item.type} />
+        {prefix && <span className={styles.prefix}>{prefix}</span>}
+      </div>
+      <h4 className={styles.cardTitle}>
+        <Highlight text={name} query={query} />
+      </h4>
+      <p className={styles.cardDesc}>
+        <Highlight text={item.description} query={query} />
+      </p>
+      {fieldHits && (
+        <div className={styles.fieldHit}>
+          Field match:{' '}
+          {fieldHits.slice(0, 3).map((f, n) => (
+            <React.Fragment key={f.alias}>
+              {n > 0 && ', '}
+              <Highlight text={f.label} query={query} />
+            </React.Fragment>
+          ))}
+          {fieldHits.length > 3 && '…'}
+        </div>
+      )}
+      {needsMetadataDatasource(item) && (
+        <div>
+          <MetadataTag />
+        </div>
+      )}
+      <div className={styles.cardFoot}>
+        <span>{(item.fields || []).length} fields</span>
+        <button
+          type="button"
+          className={clsx(styles.addButton, selected && styles.addButtonOn)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle();
+          }}
+          aria-pressed={selected}
+          aria-label={selected ? `Remove ${item.title} from bundle` : `Add ${item.title} to bundle`}
+        >
+          {selected ? (
+            <>
+              <span className={styles.addLabel}>
+                <FiCheck size={13} /> Added
+              </span>
+              <span className={styles.removeLabel}>Remove</span>
+            </>
+          ) : (
+            <>
+              <FiPlus size={13} /> Add
+            </>
+          )}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function ItemDrawer({
+  item,
+  catalog,
+  query,
+  fieldFilter,
+  setFieldFilter,
+  selectedSlugs,
+  onToggle,
+  onOpen,
+  onClose,
+  canPrev,
+  canNext,
+  onStep,
+  docHref,
+}) {
+  const selected = selectedSlugs.has(item.slug);
+  const ff = fieldFilter.trim().toLowerCase();
+  const fields = (item.fields || []).filter(
+    (f) => !ff || `${f.label} ${f.alias} ${f.description}`.toLowerCase().includes(ff)
+  );
+  const related = relatedItems(item, catalog);
+
+  return (
+    <>
+      <div className={styles.drawerHead}>
+        <div className={styles.drawerTools}>
+          <button type="button" onClick={() => onStep(-1)} disabled={!canPrev} aria-label="Previous item" title="Previous (←)">
+            <FiChevronLeft />
+          </button>
+          <button type="button" onClick={() => onStep(1)} disabled={!canNext} aria-label="Next item" title="Next (→)">
+            <FiChevronRight />
+          </button>
+          <button type="button" onClick={onClose} aria-label="Close details" title="Close (Esc)">
+            <FiX />
+          </button>
+        </div>
+        <TypeBadge type={item.type} />
+        <h2 className={styles.drawerTitle}>{item.title}</h2>
+        <p className={styles.drawerDesc}>{item.description}</p>
+        <div className={styles.facts}>
+          <div>
+            <small>Category</small>
+            <strong>{item.category}</strong>
+          </div>
+          <div>
+            <small>Fields</small>
+            <strong>{(item.fields || []).length}</strong>
+          </div>
+          <div>
+            <small>Type</small>
+            <strong>{typeLabel(item.type)}</strong>
+          </div>
+        </div>
+        {needsMetadataDatasource(item) && (
+          <div className={clsx(styles.notice, styles.noticeMeta)}>
+            <FiAlertTriangle className={styles.noticeIcon} />
+            <span>
+              <strong>Requires an Informer Metadata datasource.</strong> This item reads Informer&apos;s own system data,
+              so the target Informer must have an Informer Metadata datasource configured before it will run.
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.drawerBody}>
+        {related.length > 0 && (
+          <>
+            <h3 className={styles.drawerSection}>Pairs well with</h3>
+            <div className={styles.related}>
+              {related.map((r) => {
+                const on = selectedSlugs.has(r.slug);
+                return (
+                  <div key={r.slug} className={styles.relatedRow}>
+                    <button type="button" className={styles.relatedName} onClick={() => onOpen(r.slug)}>
+                      {r.title}
+                    </button>
+                    <button
+                      type="button"
+                      className={clsx(styles.miniAdd, on && styles.miniAddOn)}
+                      onClick={() => onToggle(r.slug)}
+                      aria-pressed={on}
+                      aria-label={on ? `Remove ${r.title}` : `Add ${r.title}`}
+                    >
+                      {on ? <FiCheck size={13} /> : '+ Add'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        <h3 className={clsx(styles.drawerSection, styles.drawerSectionRow)}>
+          <span>Fields ({fields.length})</span>
+          <input
+            className={styles.fieldFilter}
+            placeholder="Filter fields…"
+            aria-label="Filter fields"
+            value={fieldFilter}
+            onChange={(e) => setFieldFilter(e.target.value)}
+          />
+        </h3>
+        <table className={styles.fieldTable}>
+          <tbody>
+            {fields.map((f) => (
+              <tr key={f.alias}>
+                <td>
+                  <Highlight text={f.label} query={ff || query} />
+                  <code>{f.alias}</code>
+                </td>
+                <td className={styles.fieldDesc}>{f.description || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {fields.length === 0 && <p className={styles.listMeta}>No fields match “{fieldFilter}”.</p>}
+      </div>
+
+      <div className={styles.drawerFoot}>
+        <a href={docHref} target="_blank" rel="noopener noreferrer" className={styles.docLink}>
+          Full documentation <FiExternalLink size={13} />
+        </a>
+        <button
+          type="button"
+          className={clsx(styles.primaryButton, selected && styles.removeButton)}
+          onClick={() => onToggle(item.slug)}
+        >
+          {selected ? 'Remove from bundle' : '+ Add to bundle'}
+        </button>
+      </div>
+    </>
   );
 }

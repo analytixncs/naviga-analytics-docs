@@ -120,6 +120,14 @@ function parseSideJsonMetadata(slug) {
   }
 }
 
+const FIELD_DESCRIPTION_MAX = 200;
+
+function summarizeFieldDescription(text) {
+  const flat = (text || '').replace(/\s+/g, ' ').trim();
+  if (flat.length <= FIELD_DESCRIPTION_MAX) return flat;
+  return flat.slice(0, FIELD_DESCRIPTION_MAX - 1).trimEnd() + '…';
+}
+
 export function generateCatalog() {
   if (!fs.existsSync(REPORT_LIBRARY_DIR)) {
     console.error(`Report library directory not found: ${REPORT_LIBRARY_DIR}`);
@@ -293,6 +301,15 @@ export function generateCatalog() {
       datasources,
       tgzUrl: `/downloads/report-library/${file}`,
       docUrl: `/docs/report-library/${docMeta.id || slug}`,
+      // Field list powers field-name search, field counts, and the detail drawer on
+      // the Build Your Bundle page. Descriptions are trimmed to keep index.json small.
+      fields: (sideJson?.fields || [])
+        .filter((f) => f.status !== 'deleted')
+        .map((f) => ({
+          label: f.label || f.alias,
+          alias: f.alias,
+          description: summarizeFieldDescription(f.description),
+        })),
     };
 
     items.push(item);

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype C · Board &amp; Starter Kits — Build Your Bundle</title>
+<script src="catalog-data.js"></script>
+<style>
+  :root {
+    --p: #6950f6; --p-soft: rgba(105,80,246,.09); --p-mid: rgba(105,80,246,.22);
+    --bg: #f3f3f8; --card: #fff; --line: #e4e3ee; --text: #1c1b29; --muted: #6b6a80;
+    --ds: #0284c7; --q: #c2410c; --ok: #059669;
+    --c-Clients: #6950f6; --c-Campaigns: #0ea5e9; --c-AR: #10b981; --c-Meta: #f59e0b; --c-Other: #94a3b8;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 13.5px; }
+  button { font: inherit; cursor: pointer; }
+  .proto-tag { position: fixed; bottom: 10px; left: 10px; background: #1c1b29; color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 6px; opacity: .7; z-index: 90; }
+  .app { height: 100vh; display: grid; grid-template-rows: auto auto 1fr auto; }
+
+  .top { display: flex; align-items: center; gap: 18px; padding: 14px 20px 10px; }
+  .top h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+  .top .hint { color: var(--muted); }
+  .omni { margin-left: auto; position: relative; width: min(460px, 42vw); }
+  .omni input { width: 100%; padding: 10px 14px 10px 36px; border-radius: 10px; border: 1px solid var(--line); font: inherit; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .omni input:focus { outline: 2px solid var(--p-mid); border-color: var(--p); }
+  .omni::before { content: "⌕"; position: absolute; left: 13px; top: 50%; transform: translateY(-52%); font-size: 17px; color: var(--muted); }
+  .omni small { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 11.5px; }
+  .typeseg { display: flex; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .typeseg button { border: 0; background: none; padding: 6px 10px; border-radius: 7px; color: var(--muted); font-size: 12.5px; }
+  .typeseg button.on { background: var(--p); color: #fff; font-weight: 600; }
+
+  /* Starter kits */
+  .kits { display: flex; gap: 10px; padding: 0 20px 12px; overflow-x: auto; }
+  .kits .label { align-self: center; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); white-space: nowrap; margin-right: 2px; }
+  .kit { flex: none; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 8px 12px 8px 10px; text-align: left; transition: border-color .12s, box-shadow .12s; }
+  .kit:hover { border-color: var(--p); box-shadow: 0 3px 10px rgba(105,80,246,.12); }
+  .kit .em { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; background: var(--p-soft); }
+  .kit b { display: block; font-size: 13px; }
+  .kit small { color: var(--muted); font-size: 11.5px; }
+  .kit.full { border-color: var(--ok); background: #f0fdf4; }
+  .kit.full small::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+
+  /* Board */
+  .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: 12px; padding: 0 20px 12px; overflow-x: auto; min-height: 0; }
+  .col { background: #e9e9f2; border-radius: 13px; display: grid; grid-template-rows: auto 1fr; min-height: 0; border-top: 3px solid var(--cc); }
+  .col-h { padding: 10px 12px 8px; display: flex; align-items: center; gap: 8px; }
+  .col-h h2 { margin: 0; font-size: 14px; flex: 1; }
+  .col-h .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .col-h .all { border: 0; background: rgba(255,255,255,.7); border-radius: 6px; font-size: 11.5px; padding: 3px 8px; color: var(--p); font-weight: 600; }
+  .col-h .all:hover { background: #fff; }
+  .meter { height: 3px; background: rgba(0,0,0,.06); border-radius: 2px; margin: 0 12px 8px; overflow: hidden; grid-column: 1/-1; }
+  .meter i { display: block; height: 100%; background: var(--cc); transition: width .2s; }
+  .col-list { overflow: auto; padding: 0 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .tile { background: #fff; border-radius: 9px; padding: 9px 10px 8px 34px; position: relative; cursor: pointer; border: 1.5px solid transparent; transition: opacity .15s, border-color .12s; }
+  .tile:hover { border-color: var(--p-mid); }
+  .tile.sel { border-color: var(--p); background: #faf9ff; }
+  .tile.dim { opacity: .28; }
+  .tile .cb { position: absolute; left: 10px; top: 11px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #c4c3d4; }
+  .tile.sel .cb { background: var(--p); border-color: var(--p); }
+  .tile.sel .cb::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .tile b { display: block; font-size: 13px; line-height: 1.3; }
+  .tile .d { color: var(--muted); font-size: 12px; line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tile .meta { display: flex; gap: 8px; white-space: nowrap; margin-top: 6px; font-size: 11px; color: var(--muted); align-items: center; }
+  .tile .ty { font-weight: 700; } .ty.dataset { color: var(--ds); } .ty.query { color: var(--q); }
+  .tile .peek { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: 11px; padding: 1px 4px; border-radius: 4px; }
+  .tile .peek:hover { color: var(--p); background: var(--p-soft); }
+  .tile .fh { font-size: 11px; color: var(--q); margin-top: 4px; }
+  mark { background: #fde68a; border-radius: 2px; }
+
+  /* Popover preview */
+  .pop { position: fixed; z-index: 60; width: 340px; max-height: 60vh; background: #fff; border-radius: 12px; box-shadow: 0 18px 50px rgba(20,18,40,.25); border: 1px solid var(--line); display: none; flex-direction: column; overflow: hidden; }
+  .pop.on { display: flex; }
+  .pop header { padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
+  .pop header b { font-size: 14px; }
+  .pop header p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .pop .fl { overflow: auto; padding: 6px 14px 10px; }
+  .pop .fl div { padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .pop .fl code { color: var(--muted); font-size: 11px; margin-left: 4px; overflow-wrap: anywhere; }
+  .pop .fl div { overflow-wrap: anywhere; }
+  .pop footer { display: flex; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .pop a { color: var(--p); font-weight: 600; text-decoration: none; }
+
+  /* Summary footer */
+  .summary { background: #fff; border-top: 1px solid var(--line); padding: 10px 20px; display: grid; grid-template-columns: 240px 1fr auto; gap: 18px; align-items: center; }
+  .summary .name label { font-size: 11px; color: var(--muted); display: block; }
+  .summary .name input { width: 100%; font: inherit; font-weight: 600; border: 0; border-bottom: 1.5px dashed var(--line); padding: 3px 0; background: none; }
+  .summary .name input:focus { outline: 0; border-bottom-color: var(--p); }
+  .comp { min-width: 0; }
+  .stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #eeedf5; }
+  .stack i { display: block; height: 100%; transition: width .25s; }
+  .legend { display: flex; gap: 14px; margin-top: 6px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--cc); margin-right: 5px; }
+  .legend .req { margin-left: auto; color: var(--text); }
+  .act { display: flex; gap: 10px; align-items: center; }
+  .act .clear { border: 0; background: none; color: var(--muted); }
+  .act .clear:hover { color: #dc2626; }
+  .act .dl { border: 0; background: var(--p); color: #fff; font-weight: 700; padding: 11px 18px; border-radius: 10px; }
+  .act .dl:disabled { background: #cac4f5; cursor: not-allowed; }
+  .info { cursor: help; color: var(--muted); border: 1px solid var(--line); border-radius: 50%; width: 20px; height: 20px; display: inline-grid; place-items: center; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <h1>Build Your Bundle</h1>
+    <span class="hint" id="hint"></span>
+    <div class="omni"><input id="q" type="search" placeholder="Search across every category, including field names" /><small>press /</small></div>
+    <div class="typeseg" id="types"><button class="on" data-t="all">All</button><button data-t="dataset">Datasets</button><button data-t="query">Queries</button></div>
+  </div>
+
+  <div class="kits" id="kits"></div>
+  <div class="board" id="board"></div>
+
+  <div class="summary">
+    <div class="name"><label for="bname">Bundle name</label><input id="bname" value="Custom Informer Bundle" /></div>
+    <div class="comp">
+      <div class="stack" id="stack"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="act">
+      <span class="info" title="Shared records (saved functions, users, tenants) are packaged in every bundle. Importing may overwrite matching records on the target Informer.">i</span>
+      <button class="clear" id="clear">Clear</button>
+      <button class="dl" id="dl" disabled>Download</button>
+    </div>
+  </div>
+</div>
+<div class="pop" id="pop"></div>
+<div class="proto-tag">Prototype C · Board &amp; Starter Kits</div>
+
+<script>
+const { items, informerVersion } = window.CATALOG;
+const CATS = [
+  { k: "Clients", c: "var(--c-Clients)" }, { k: "Campaigns", c: "var(--c-Campaigns)" },
+  { k: "AR and GL", c: "var(--c-AR)" }, { k: "Informer Metadata", c: "var(--c-Meta)" }, { k: "Other", c: "var(--c-Other)" },
+];
+// Curated quick-start sets (prototype guesses — the real list would live in the catalog index)
+const KITS = [
+  { em: "💲", name: "Finance starter", desc: "AR, cash, aging, COA", match: i => i.category === "AR and GL" },
+  { em: "📈", name: "Campaign revenue", desc: "Orders + GL revenue splits", match: i => i.category === "Campaigns" },
+  { em: "🔗", name: "Join helpers", desc: "All JOIN- datasets", match: i => /^JOIN-/.test(i.title) },
+  { em: "⚙️", name: "Informer admin", desc: "Jobs, dependencies, inventory", match: i => i.category === "Informer Metadata" },
+  { em: "👥", name: "Clients & reps", desc: "Client + brand rep reports", match: i => i.category === "Clients" },
+];
+const S = { q: "", type: "all", sel: new Set() };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hl = (s, q) => { const e = esc(s); if (!q) return e; const i = e.toLowerCase().indexOf(q); return i < 0 ? e : e.slice(0, i) + "<mark>" + e.slice(i, i + q.length) + "</mark>" + e.slice(i + q.length); };
+const bySlug = Object.fromEntries(items.map(i => [i.slug, i]));
+const colorOf = k => CATS.find(c => c.k === k).c;
+
+$("#hint").textContent = `${items.length} items · Informer v${informerVersion}`;
+
+function hit(i) {
+  if (S.type !== "all" && i.type !== S.type) return null;
+  if (!S.q) return {};
+  if ((i.title + " " + i.description).toLowerCase().includes(S.q)) return {};
+  const f = i.fields.filter(f => (f.label + " " + f.alias).toLowerCase().includes(S.q));
+  return f.length ? { f } : null;
+}
+
+function renderKits() {
+  $("#kits").innerHTML = `<span class="label">Quick start</span>` + KITS.map((k, n) => {
+    const m = items.filter(k.match); const full = m.every(i => S.sel.has(i.slug));
+    return `<button class="kit ${full ? "full" : ""}" data-kit="${n}" title="${esc(m.map(i => i.title).join("\n"))}"><span class="em">${k.em}</span><span><b>${k.name}</b><small>${m.length} items · ${k.desc}</small></span></button>`;
+  }).join("");
+}
+
+function renderBoard() {
+  $("#board").innerHTML = CATS.map(({ k, c }) => {
+    const list = items.filter(i => i.category === k);
+    const shown = list.filter(hit);
+    const sel = list.filter(i => S.sel.has(i.slug)).length;
+    // Matches float to the top while searching; non-matches dim instead of vanishing so the board never reflows.
+    const ordered = S.q || S.type !== "all" ? [...shown, ...list.filter(i => !hit(i))] : list;
+    return `<section class="col" style="--cc:${c}">
+      <div>
+        <div class="col-h"><h2>${esc(k)}</h2><span class="n">${sel ? `<b style="color:var(--text)">${sel}</b>/` : ""}${list.length}</span>
+          <button class="all" data-col="${esc(k)}">${shown.length && shown.every(i => S.sel.has(i.slug)) ? "None" : "All"}</button></div>
+        <div class="meter"><i style="width:${(sel / list.length) * 100}%"></i></div>
+      </div>
+      <div class="col-list">${ordered.map(i => {
+        const h = hit(i); const on = S.sel.has(i.slug);
+        return `<div class="tile ${on ? "sel" : ""} ${h ? "" : "dim"}" data-slug="${i.slug}" tabindex="0" role="checkbox" aria-checked="${on}">
+          <span class="cb"></span><b>${hl(i.title, S.q)}</b><div class="d">${hl(i.description, S.q)}</div>
+          ${h && h.f ? `<div class="fh">field: ${h.f.slice(0, 2).map(f => hl(f.label, S.q)).join(", ")}${h.f.length > 2 ? ` +${h.f.length - 2}` : ""}</div>` : ""}
+          <div class="meta"><span class="ty ${i.type}">${i.type === "dataset" ? "DATASET" : "QUERY"}</span><span>${i.fields.length} fields</span><button class="peek" data-peek="${i.slug}">Preview ▸</button></div>
+        </div>`;
+      }).join("")}</div></section>`;
+  }).join("");
+}
+
+function renderSummary() {
+  const sel = items.filter(i => S.sel.has(i.slug));
+  const total = items.length;
+  $("#stack").innerHTML = CATS.map(({ k, c }) => `<i style="background:${c};width:${(sel.filter(i => i.category === k).length / total) * 100}%" title="${esc(k)}"></i>`).join("");
+  const ds = [...new Set(sel.flatMap(i => i.datasources))];
+  $("#legend").innerHTML = sel.length
+    ? CATS.filter(({ k }) => sel.some(i => i.category === k)).map(({ k, c }) => `<span style="--cc:${c}">${esc(k)} ${sel.filter(i => i.category === k).length}</span>`).join("")
+      + `<span class="req" style="--cc:transparent">${sel.length} items · ${sel.reduce((n, i) => n + i.fields.length, 0)} fields · needs ${ds.map(esc).join(" + ")}</span>`
+    : `<span style="--cc:transparent">Nothing selected yet — click tiles or pick a quick-start kit.</span>`;
+  $("#dl").disabled = !sel.length;
+  $("#dl").textContent = sel.length ? `Download ${sel.length} items` : "Download";
+}
+
+function render() { renderKits(); renderBoard(); renderSummary(); }
+function toggle(s) { S.sel.has(s) ? S.sel.delete(s) : S.sel.add(s); render(); }
+
+function showPop(slug, anchor) {
+  const i = bySlug[slug]; const r = anchor.getBoundingClientRect(); const p = $("#pop");
+  p.innerHTML = `<header><b>${esc(i.title)}</b><p>${esc(i.description)}</p></header>
+    <div class="fl">${i.fields.map(f => `<div>${hl(f.label, S.q)}<code>${esc(f.alias)}</code></div>`).join("")}</div>
+    <footer><span>${i.fields.length} fields · ${esc(i.datasources.join(", "))}</span><a href="https://naviga-informer-docs.netlify.app${i.docUrl}" target="_blank">Docs ↗</a></footer>`;
+  p.classList.add("on");
+  const w = 340, left = r.right + 10 + w > innerWidth ? r.left - w - 10 : r.right + 10;
+  p.style.left = Math.max(8, left) + "px";
+  p.style.top = Math.min(r.top, innerHeight - p.offsetHeight - 10) + "px";
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-peek],[data-slug],[data-col],[data-kit],[data-t]");
+  if (!e.target.closest("#pop")) $("#pop").classList.remove("on");
+  if (!t) return;
+  if (t.dataset.peek) { e.stopPropagation(); showPop(t.dataset.peek, t.closest(".tile")); }
+  else if (t.dataset.slug) toggle(t.dataset.slug);
+  else if (t.dataset.col) { const l = items.filter(i => i.category === t.dataset.col && hit(i)); const all = l.every(i => S.sel.has(i.slug)); l.forEach(i => all ? S.sel.delete(i.slug) : S.sel.add(i.slug)); render(); }
+  else if (t.dataset.kit) { const m = items.filter(KITS[t.dataset.kit].match); const full = m.every(i => S.sel.has(i.slug)); m.forEach(i => full ? S.sel.delete(i.slug) : S.sel.add(i.slug)); render(); }
+  else if (t.dataset.t) { S.type = t.dataset.t; document.querySelectorAll("#types button").forEach(b => b.classList.toggle("on", b === t)); render(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $("#pop").classList.remove("on");
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("#q").focus(); }
+  const tile = e.target.closest && e.target.closest("[data-slug]");
+  if (tile && (e.key === " " || e.key === "Enter")) { e.preventDefault(); toggle(tile.dataset.slug); }
+});
+$("#q").addEventListener("input", e => { S.q = e.target.value.trim().toLowerCase(); render(); });
+$("#clear").onclick = () => { S.sel.clear(); render(); };
+$("#dl").onclick = () => alert(`Prototype: would download “${$("#bname").value}.tgz” + UUIDs CSV for ${S.sel.size} items.`);
+render();
+</script>
+</body>
+</html>

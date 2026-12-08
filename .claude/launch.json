@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bundle-prototypes",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "4710", "--directory", "prototypes/build-your-bundle"],
+      "port": 4710
+    },
+    {
+      "name": "docs-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/@docusaurus/core/bin/docusaurus.mjs", "start", "--port", "3010", "--no-open"],
+      "port": 3010
+    }
+  ]
+}

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype B · Tabs &amp; Drawer — Build Your Bundle</title>
+<script src="catalog-data.js"></script>
+<style>
+  :root {
+    --p: #6950f6; --p2: #553ce2; --p-soft: rgba(105,80,246,.08); --p-mid: rgba(105,80,246,.2);
+    --bg: #fff; --surface: #f7f7fb; --line: #e7e6ef; --text: #1c1b29; --muted: #6b6a80;
+    --ds: #0284c7; --ds-soft: #e0f2fe; --q: #b45309; --q-soft: #fef3c7; --ok: #059669;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; padding-bottom: 110px; }
+  button { font: inherit; cursor: pointer; }
+  .proto-tag { position: fixed; top: 10px; right: 10px; background: #1c1b29; color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 6px; opacity: .7; z-index: 90; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+
+  .hero { padding: 26px 0 14px; display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+  .hero h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+  .hero p { margin: 4px 0 0; color: var(--muted); max-width: 640px; }
+  .steps { margin-left: auto; display: flex; gap: 6px; font-size: 12px; color: var(--muted); }
+  .steps span { padding: 4px 10px; border-radius: 20px; background: var(--surface); }
+  .steps b { color: var(--p); }
+
+  /* Sticky tab bar: categories always one click away */
+  .bar { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar .wrap { display: flex; align-items: center; gap: 14px; }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+  .tab { border: 0; background: none; padding: 14px 14px 12px; border-bottom: 2.5px solid transparent; color: var(--muted); white-space: nowrap; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: var(--p); border-bottom-color: var(--p); }
+  .tab .n { font-size: 11.5px; background: var(--surface); color: var(--muted); padding: 1px 7px; border-radius: 10px; font-weight: 600; }
+  .tab.on .n { background: var(--p-soft); color: var(--p); }
+  .tab .s { font-size: 11px; background: var(--ok); color: #fff; padding: 0 6px; border-radius: 10px; }
+  .find { position: relative; width: 280px; flex: none; }
+  .find input { width: 100%; padding: 8px 12px 8px 32px; border: 1px solid var(--line); border-radius: 20px; font: inherit; background: var(--surface); }
+  .find input:focus { outline: 2px solid var(--p-mid); border-color: var(--p); background: #fff; }
+  .find::before { content: "⌕"; position: absolute; left: 12px; top: 50%; transform: translateY(-52%); color: var(--muted); font-size: 16px; }
+
+  .subbar { display: flex; align-items: center; gap: 10px; padding: 14px 0 10px; }
+  .chips { display: flex; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 20px; padding: 4px 12px; font-size: 12.5px; color: var(--muted); }
+  .chip.on { border-color: var(--p); color: var(--p); background: var(--p-soft); font-weight: 600; }
+  .subbar .right { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+  .link { border: 0; background: none; color: var(--p); font-weight: 600; padding: 4px 6px; border-radius: 6px; }
+  .link:hover { background: var(--p-soft); }
+
+  /* Cards */
+  .section-h { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; }
+  .section-h::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 8px; background: #fff; transition: border-color .12s, box-shadow .12s, transform .12s; cursor: pointer; position: relative; }
+  .card:hover { border-color: #cfcbf3; box-shadow: 0 4px 14px rgba(40,30,120,.07); transform: translateY(-1px); }
+  .card.sel { border-color: var(--p); box-shadow: 0 0 0 1px var(--p) inset; background: linear-gradient(180deg, rgba(105,80,246,.05), #fff 60%); }
+  .card-top { display: flex; gap: 6px; align-items: center; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+  .badge.dataset { background: var(--ds-soft); color: var(--ds); } .badge.query { background: var(--q-soft); color: var(--q); }
+  .pre { font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--muted); }
+  .card h3 { margin: 0; font-size: 15px; line-height: 1.3; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 37px; }
+  .card-foot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--muted); }
+  .add { margin-left: auto; border: 1.5px solid var(--p); color: var(--p); background: #fff; border-radius: 8px; padding: 5px 12px; font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 4px; }
+  .add:hover { background: var(--p-soft); }
+  .card.sel .add { background: var(--p); color: #fff; }
+  .card.sel .add:hover { background: #dc2626; border-color: #dc2626; }
+  .card.sel .add:hover .lbl::after { content: "Remove"; } .card.sel .add:hover .lbl span { display: none; }
+  mark { background: #fde68a; border-radius: 2px; }
+  .fieldhit { font-size: 11.5px; color: var(--q); }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+
+  /* Drawer */
+  .scrim { position: fixed; inset: 0; background: rgba(20,18,40,.28); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: #fff; z-index: 50; transform: translateX(100%); transition: transform .25s cubic-bezier(.2,.8,.2,1); display: grid; grid-template-rows: auto 1fr auto; box-shadow: -10px 0 40px rgba(0,0,0,.12); }
+  .drawer.on { transform: none; }
+  .d-head { padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
+  .d-head .x { float: right; border: 0; background: var(--surface); width: 30px; height: 30px; border-radius: 8px; }
+  .d-head h2 { margin: 8px 0 6px; font-size: 20px; }
+  .d-head p { margin: 0; color: var(--muted); line-height: 1.5; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .fact { background: var(--surface); border-radius: 9px; padding: 8px 10px; }
+  .fact small { display: block; color: var(--muted); font-size: 11px; }
+  .fact b { font-size: 13.5px; }
+  .d-body { overflow: auto; padding: 14px 22px; }
+  .d-body h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 8px; display: flex; justify-content: space-between; align-items: center; }
+  .d-body h4 input { text-transform: none; letter-spacing: 0; font: inherit; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; width: 170px; }
+  table.f { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  table.f td { overflow-wrap: anywhere; }
+  table.f td { border-bottom: 1px solid var(--line); padding: 7px 4px; vertical-align: top; }
+  table.f td:first-child { font-weight: 600; width: 42%; }
+  table.f code { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  table.f td.desc { color: var(--muted); font-size: 12px; }
+  .related { display: grid; gap: 6px; margin-bottom: 18px; }
+  .rel { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+  .rel span { flex: 1; font-size: 13px; }
+  .rel .mini { border: 1px solid var(--p); color: var(--p); background: #fff; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+  .rel .mini.on { background: var(--p); color: #fff; }
+  .d-foot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+  .d-foot a { color: var(--p); font-weight: 600; text-decoration: none; }
+  .primary { margin-left: auto; border: 0; background: var(--p); color: #fff; border-radius: 9px; padding: 10px 18px; font-weight: 700; }
+  .primary:hover { background: var(--p2); }
+  .primary.rm { background: #fff; color: #dc2626; border: 1.5px solid #fecaca; }
+
+  /* Bundle dock */
+  .dock { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(1000px, calc(100vw - 32px)); background: #1c1b29; color: #fff; border-radius: 16px; z-index: 30; box-shadow: 0 14px 40px rgba(20,18,40,.35); overflow: hidden; transition: transform .2s; }
+  .dock.empty { transform: translateX(-50%) translateY(140%); }
+  .dock-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 18px; }
+  .dock .count { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .dock .count small { font-size: 12px; font-weight: 500; opacity: .7; display: block; margin-top: -3px; }
+  .dock-chips { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 90%, transparent); }
+  .dchip { display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,.1); border-radius: 20px; padding: 4px 6px 4px 10px; font-size: 12.5px; white-space: nowrap; animation: pop .2s; }
+  .dchip button { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; }
+  .dchip button:hover { background: #dc2626; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+  .dock .go { border: 0; background: var(--p); color: #fff; font-weight: 700; padding: 10px 16px; border-radius: 10px; white-space: nowrap; }
+  .dock .go:hover { background: #7d64ff; }
+
+  /* Review modal */
+  .modal { position: fixed; inset: 0; display: grid; place-items: center; z-index: 70; pointer-events: none; opacity: 0; transition: opacity .15s; }
+  .modal.on { opacity: 1; pointer-events: auto; background: rgba(20,18,40,.4); }
+  .sheet { background: #fff; width: min(620px, calc(100vw - 32px)); max-height: 86vh; border-radius: 16px; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+  .sheet header { padding: 20px 22px 10px; }
+  .sheet header h2 { margin: 0 0 12px; }
+  .sheet label { font-size: 12px; color: var(--muted); }
+  .sheet input.name { width: 100%; font: inherit; font-size: 15px; font-weight: 600; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; margin-top: 4px; }
+  .sheet .list { overflow: auto; padding: 4px 22px 10px; }
+  .sumgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 6px; }
+  .sumgrid div { background: var(--surface); border-radius: 9px; padding: 8px; text-align: center; }
+  .sumgrid b { display: block; font-size: 18px; } .sumgrid small { color: var(--muted); font-size: 11px; }
+  .sheet .grp { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 4px; }
+  .sheet .li { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .sheet .li span:first-child { flex: 1; }
+  .warn { background: #fffbeb; border: 1px solid #fde68a; border-radius: 9px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; margin: 12px 0 0; }
+  .sheet footer { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
+  @media (max-width: 760px) {
+    .bar .wrap { flex-direction: column-reverse; align-items: stretch; gap: 0; padding-top: 10px; }
+    .find { width: 100%; }
+    .steps { display: none; }
+  }
+  .ghost { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 10px 16px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="proto-tag">Prototype B · Tabs &amp; Drawer</div>
+
+<div class="wrap hero">
+  <div>
+    <h1>Build Your Bundle</h1>
+    <p>Pick the datasets and ad hoc queries you want, then download one <code>.tgz</code> to drag into Informer.</p>
+  </div>
+  <div class="steps"><span><b>1</b> Browse</span><span><b>2</b> Add</span><span><b>3</b> Review &amp; download</span></div>
+</div>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="find"><input id="q" type="search" placeholder="Search items &amp; fields  ( / )" /></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="subbar">
+    <div class="chips" id="typeChips">
+      <button class="chip on" data-t="all">All types</button>
+      <button class="chip" data-t="dataset">Datasets</button>
+      <button class="chip" data-t="query">Ad hoc queries</button>
+    </div>
+    <div class="right"><span id="shown"></span><button class="link" id="addShown">+ Add all shown</button></div>
+  </div>
+  <div id="content"></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Item details"></aside>
+
+<div class="dock empty" id="dock">
+  <div class="dock-row">
+    <div class="count"><span id="dCount">0</span><small>in bundle</small></div>
+    <div class="dock-chips" id="dChips"></div>
+    <button class="go" id="review">Review &amp; download →</button>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet" role="dialog" aria-label="Review bundle">
+    <header>
+      <h2>Review your bundle</h2>
+      <label for="bname">Bundle name</label>
+      <input class="name" id="bname" value="Custom Informer Bundle" />
+      <div class="sumgrid" id="sum"></div>
+    </header>
+    <div class="list" id="mList"></div>
+    <footer><button class="ghost" id="back">Keep browsing</button><button class="primary" id="dl">Download .tgz + UUIDs CSV</button></footer>
+  </div>
+</div>
+
+<script>
+const { items } = window.CATALOG;
+const CAT_ORDER = ["Clients", "Campaigns", "AR and GL", "Informer Metadata", "Other"];
+const ICONS = { Clients: "👥", Campaigns: "📈", "AR and GL": "💲", "Informer Metadata": "⚙️", Other: "🧩" };
+const S = { tab: "all", type: "all", q: "", sel: new Set(), open: null, fq: "" };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hl = (s, q) => { const e = esc(s); if (!q) return e; const i = e.toLowerCase().indexOf(q); return i < 0 ? e : e.slice(0, i) + "<mark>" + e.slice(i, i + q.length) + "</mark>" + e.slice(i + q.length); };
+const split = t => { const m = t.match(/^([A-Za-z]+)-(.*)$/); return m ? [m[1].toUpperCase(), m[2]] : ["", t]; };
+const bySlug = Object.fromEntries(items.map(i => [i.slug, i]));
+
+function hit(i) {
+  if (S.type !== "all" && i.type !== S.type) return null;
+  if (!S.q) return { f: null };
+  if ((i.title + " " + i.description).toLowerCase().includes(S.q)) return { f: null };
+  const f = i.fields.filter(f => (f.label + " " + f.alias).toLowerCase().includes(S.q));
+  return f.length ? { f } : null;
+}
+
+function renderTabs() {
+  const t = (key, label, icon) => {
+    const n = items.filter(i => (key === "all" || i.category === key) && hit(i)).length;
+    const s = items.filter(i => (key === "all" || i.category === key) && S.sel.has(i.slug)).length;
+    return `<button class="tab ${S.tab === key ? "on" : ""}" data-tab="${esc(key)}" role="tab">${icon ? icon + " " : ""}${esc(label)} <span class="n">${n}</span>${s && key !== "all" ? `<span class="s">✓${s}</span>` : ""}</button>`;
+  };
+  $("#tabs").innerHTML = t("all", "All", "") + CAT_ORDER.map(c => t(c, c, ICONS[c])).join("");
+}
+
+function card(i, h) {
+  const [pre, name] = split(i.title); const on = S.sel.has(i.slug);
+  return `<article class="card ${on ? "sel" : ""}" data-open="${i.slug}">
+    <div class="card-top"><span class="badge ${i.type}">${i.type === "dataset" ? "Dataset" : "Ad hoc query"}</span>${pre ? `<span class="pre">${pre}</span>` : ""}</div>
+    <h3>${hl(name, S.q)}</h3>
+    <p>${hl(i.description, S.q)}</p>
+    ${h.f ? `<div class="fieldhit">Field match: ${h.f.slice(0, 3).map(f => hl(f.label, S.q)).join(", ")}${h.f.length > 3 ? "…" : ""}</div>` : ""}
+    <div class="card-foot"><span>▦ ${i.fields.length} fields</span><span>⛁ ${esc(i.datasources[0])}</span>
+      <button class="add" data-add="${i.slug}"><span class="lbl"><span>${on ? "✓ Added" : "+ Add"}</span></span></button></div>
+  </article>`;
+}
+
+function renderContent() {
+  const cats = S.tab === "all" ? CAT_ORDER : [S.tab];
+  let shown = 0;
+  const html = cats.map(c => {
+    const list = items.filter(i => i.category === c).map(i => [i, hit(i)]).filter(x => x[1]);
+    shown += list.length;
+    if (!list.length) return "";
+    return `${S.tab === "all" ? `<div class="section-h">${ICONS[c]} ${esc(c)} · ${list.length}</div>` : ""}<div class="grid">${list.map(([i, h]) => card(i, h)).join("")}</div>`;
+  }).join("");
+  $("#content").innerHTML = shown ? html : `<div class="empty">No items match “${esc(S.q)}”. <button class="link" onclick="resetQ()">Clear search</button></div>`;
+  $("#shown").textContent = `${shown} item${shown === 1 ? "" : "s"}`;
+}
+
+function related(i) {
+  // Same category first, then other items sharing a name prefix (e.g. JOIN helpers)
+  const [pre] = split(i.title);
+  return items.filter(x => x.slug !== i.slug && (x.category === i.category || (pre === "JOIN" && split(x.title)[0] === "JOIN"))).slice(0, 4);
+}
+
+function renderDrawer() {
+  const i = S.open && bySlug[S.open];
+  $("#drawer").classList.toggle("on", !!i); $("#scrim").classList.toggle("on", !!i);
+  if (!i) return;
+  const on = S.sel.has(i.slug); const fq = S.fq;
+  const fl = i.fields.filter(f => !fq || (f.label + f.alias + f.description).toLowerCase().includes(fq));
+  $("#drawer").innerHTML = `
+    <div class="d-head"><button class="x" data-close>✕</button>
+      <span class="badge ${i.type}">${i.type === "dataset" ? "Dataset" : "Ad hoc query"}</span>
+      <h2>${esc(i.title)}</h2><p>${esc(i.description)}</p>
+      <div class="facts"><div class="fact"><small>Category</small><b>${esc(i.category)}</b></div><div class="fact"><small>Fields</small><b>${i.fields.length}</b></div><div class="fact"><small>Datasource</small><b>${esc(i.datasources.join(", "))}</b></div></div>
+    </div>
+    <div class="d-body">
+      <h4>Pairs well with</h4>
+      <div class="related">${related(i).map(r => `<div class="rel"><span>${esc(r.title)}</span><button class="mini ${S.sel.has(r.slug) ? "on" : ""}" data-add="${r.slug}">${S.sel.has(r.slug) ? "✓" : "+ Add"}</button></div>`).join("")}</div>
+      <h4><span>Fields (${fl.length})</span><input id="fq" placeholder="Filter fields…" value="${esc(fq)}" /></h4>
+      <table class="f">${fl.map(f => `<tr><td>${hl(f.label, fq || S.q)}<code>${esc(f.alias)}</code></td><td class="desc">${esc(f.description || "—")}</td></tr>`).join("")}</table>
+    </div>
+    <div class="d-foot"><a href="https://naviga-informer-docs.netlify.app${i.docUrl}" target="_blank">Full documentation ↗</a>
+      <button class="primary ${on ? "rm" : ""}" data-add="${i.slug}">${on ? "Remove from bundle" : "+ Add to bundle"}</button></div>`;
+  const inp = $("#fq"); inp.oninput = e => { S.fq = e.target.value.toLowerCase(); const pos = e.target.selectionStart; renderDrawer(); const n = $("#fq"); n.focus(); n.setSelectionRange(pos, pos); };
+}
+
+function renderDock() {
+  const sel = items.filter(i => S.sel.has(i.slug));
+  $("#dock").classList.toggle("empty", !sel.length);
+  $("#dCount").textContent = sel.length;
+  $("#dChips").innerHTML = sel.map(i => `<span class="dchip">${esc(i.title)}<button data-add="${i.slug}" aria-label="Remove">✕</button></span>`).join("");
+}
+
+function renderModal() {
+  const sel = items.filter(i => S.sel.has(i.slug));
+  const ds = [...new Set(sel.flatMap(i => i.datasources))];
+  $("#sum").innerHTML = `<div><b>${sel.length}</b><small>items</small></div><div><b>${sel.filter(i => i.type === "dataset").length}</b><small>datasets</small></div><div><b>${sel.filter(i => i.type === "query").length}</b><small>queries</small></div><div><b>${sel.reduce((n, i) => n + i.fields.length, 0)}</b><small>fields</small></div>`;
+  $("#mList").innerHTML = CAT_ORDER.filter(c => sel.some(i => i.category === c)).map(c => `<div class="grp">${ICONS[c]} ${esc(c)}</div>` + sel.filter(i => i.category === c).map(i => `<div class="li"><span>${esc(i.title)}</span><span class="badge ${i.type}">${i.type}</span><button class="link" data-add="${i.slug}">Remove</button></div>`).join("")).join("")
+    + `<div class="warn"><b>Before you import:</b> needs datasource${ds.length > 1 ? "s" : ""} <b>${ds.map(esc).join(", ")}</b> on the target Informer. Shared records (saved functions, users, tenants) are packaged in every bundle and may overwrite matching records.</div>`;
+}
+
+function render() { renderTabs(); renderContent(); renderDrawer(); renderDock(); if ($("#modal").classList.contains("on")) renderModal(); }
+function toggle(slug) { S.sel.has(slug) ? S.sel.delete(slug) : S.sel.add(slug); if (!S.sel.size) $("#modal").classList.remove("on"); render(); }
+function resetQ() { S.q = ""; $("#q").value = ""; render(); }
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-tab],[data-add],[data-open],[data-close],[data-t]");
+  if (!t) { if (e.target.id === "scrim") { S.open = null; renderDrawer(); } if (e.target.id === "modal") $("#modal").classList.remove("on"); return; }
+  if (t.dataset.tab) { S.tab = t.dataset.tab; window.scrollTo({ top: 0 }); render(); }
+  else if (t.dataset.add) { e.stopPropagation(); toggle(t.dataset.add); }
+  else if (t.dataset.open) { S.open = t.dataset.open; S.fq = ""; renderDrawer(); }
+  else if ("close" in t.dataset) { S.open = null; renderDrawer(); }
+  else if (t.dataset.t) { S.type = t.dataset.t; document.querySelectorAll("#typeChips .chip").forEach(c => c.classList.toggle("on", c === t)); render(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { S.open = null; renderDrawer(); $("#modal").classList.remove("on"); }
+  if (e.key === "/" && !/INPUT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); }
+});
+$("#q").addEventListener("input", e => { S.q = e.target.value.trim().toLowerCase(); render(); });
+$("#addShown").onclick = () => { items.filter(i => (S.tab === "all" || i.category === S.tab) && hit(i)).forEach(i => S.sel.add(i.slug)); render(); };
+$("#review").onclick = () => { renderModal(); $("#modal").classList.add("on"); };
+$("#back").onclick = () => $("#modal").classList.remove("on");
+$("#dl").onclick = () => { alert(`Prototype: would download “${$("#bname").value}.tgz” and a UUIDs CSV for ${S.sel.size} items.`); };
+render();
+</script>
+</body>
+</html>
