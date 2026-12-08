@@ -3,9 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "publish:report-library": "node scripts/publish-report-library.mjs",
     "generate:catalog": "node scripts/generate-catalog.mjs",
-    "prebuild": "npm run generate:catalog",
-    "prestart": "npm run generate:catalog",
+    "prebuild": "npm run publish:report-library && npm run generate:catalog",
+    "prestart": "npm run publish:report-library && npm run generate:catalog",
     "docusaurus": "docusaurus",
     "start": "docusaurus start",
     "build": "docusaurus build",
