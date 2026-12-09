@@ -271,51 +271,40 @@ export async function mergeBundles(tgzBuffers, bundleName) {
     }
   }
 
-  // Collect unique UUIDs in bundle order
-  const uniqueUuids = [];
+  // Collect unique (name, UUID) pairs in bundle order
+  const uuidRows = [];
   const seenUuids = new Set();
-  const addUuid = (id) => {
+  const addUuid = (id, name) => {
     if (id && !seenUuids.has(id)) {
       seenUuids.add(id);
-      uniqueUuids.push(id);
+      uuidRows.push({ uuid: id, name: name || '' });
     }
   };
 
   for (const b of bundles) {
-    if (b.has('tables/public/dataset.csv')) {
-      const text = decoder.decode(b.get('tables/public/dataset.csv'));
-      const rows = parseCsv(text);
+    for (const t of ['dataset', 'query', 'report']) {
+      const file = `tables/public/${t}.csv`;
+      if (!b.has(file)) continue;
+      const rows = parseCsv(decoder.decode(b.get(file)));
       const h = rows[0];
       const idIdx = h.indexOf('id');
-      for (let r = 1; r < rows.length; r++) {
-        addUuid(rows[r][idIdx]);
-      }
-    }
-    if (b.has('tables/public/query.csv')) {
-      const text = decoder.decode(b.get('tables/public/query.csv'));
-      const rows = parseCsv(text);
-      const h = rows[0];
-      const idIdx = h.indexOf('id');
+      const nameIdx = h.indexOf('name');
       const embIdx = h.indexOf('embedded');
       for (let r = 1; r < rows.length; r++) {
-        if (rows[r][embIdx] !== 't') {
-          addUuid(rows[r][idIdx]);
-        }
-      }
-    }
-    if (b.has('tables/public/report.csv')) {
-      const text = decoder.decode(b.get('tables/public/report.csv'));
-      const rows = parseCsv(text);
-      const h = rows[0];
-      const idIdx = h.indexOf('id');
-      for (let r = 1; r < rows.length; r++) {
-        addUuid(rows[r][idIdx]);
+        // Skip ad hoc queries embedded inside datasets/reports
+        if (t === 'query' && embIdx >= 0 && rows[r][embIdx] === 't') continue;
+        addUuid(rows[r][idIdx], nameIdx >= 0 ? rows[r][nameIdx] : '');
       }
     }
   }
 
-  // Format CSV as simple comma-separated IDs with no headers and no other fields
-  const csvText = uniqueUuids.join(', ');
+  // Two-column CSV: Name, UUID (BOM so Excel reads non-ASCII names correctly)
+  const csvCell = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const csvText =
+    '\uFEFF' +
+    ['Name,UUID', ...uuidRows.map((r) => `${csvCell(r.name)},${csvCell(r.uuid)}`)].join('\r\n') +
+    '\r\n';
+  const uniqueUuids = uuidRows.map((r) => r.uuid);
 
   const mergedBytes = await gzip(tar(entries));
   mergedBytes.mergedBytes = mergedBytes;
